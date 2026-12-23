@@ -194,31 +194,58 @@
 
     input.push({ type: "text", text: promptText });
 
-    const body = {
-      model: chosenModel,
-      store: false,
-      system_instruction: buildSystemInstruction(context),
-      input,
-      response_format: {
-        type: "text",
-        mime_type: "application/json",
-        schema: buildReceiptSchema(context.categories),
-      },
-    };
+    const fallbackOrder = [chosenModel, "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"].filter(
+      (m, i, arr) => arr.indexOf(m) === i
+    );
 
-    const res = await fetch(INTERACTIONS_ENDPOINT, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey.trim(),
-      },
-      body: JSON.stringify(body),
-    });
+    let data = null;
+    let usedModel = chosenModel;
+    let lastError = null;
 
-    const data = await res.json().catch(() => null);
-    if (!res.ok) {
-      const apiMsg = data?.error?.message || `Gemini API error (${res.status})`;
-      throw new Error(apiMsg);
+    for (const candidateModel of fallbackOrder) {
+      const body = {
+        model: candidateModel,
+        store: false,
+        system_instruction: buildSystemInstruction(context),
+        input,
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: buildReceiptSchema(context.categories),
+        },
+      };
+
+      const res = await fetch(INTERACTIONS_ENDPOINT, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey.trim(),
+        },
+        body: JSON.stringify(body),
+      });
+
+      const json = await res.json().catch(() => null);
+      if (res.ok) {
+        data = json;
+        usedModel = candidateModel;
+        lastError = null;
+        break;
+      }
+
+      const apiMsg = json?.error?.message || `Gemini API error (${res.status})`;
+      lastError = new Error(apiMsg);
+      const isTransient =
+        res.status === 429 ||
+        res.status === 503 ||
+        res.status === 500 ||
+        /high demand|temporarily unavailable|overloaded|try again/i.test(apiMsg);
+      if (!isTransient) {
+        throw lastError;
+      }
+    }
+
+    if (!data) {
+      throw lastError || new Error("Gemini API is temporarily unavailable.");
     }
 
     const rawText = extractOutputText(data);
@@ -232,7 +259,7 @@
       intent: parsed.intent === "receipt" || receipts.length > 0 ? "receipt" : "answer",
       reply: String(parsed.reply || "").trim() || (receipts.length ? "Extracted receipt details:" : "Done."),
       receipts,
-      model: chosenModel,
+      model: usedModel,
     };
   }
 
