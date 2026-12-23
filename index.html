@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FAF9F6" />
+  <meta name="description" content="Mindkeep — Collect personal tax receipts and documents via chat, and review divided-currency totals and categories." />
+  <title>Mindkeep — Personal Tax Receipts</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,300..800&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%231C7C8C'/%3E%3Cpath d='M10 21V11h3l3 5.5L19 11h3v10h-2.4v-6.2L16.9 20h-1.8l-2.7-5.2V21H10z' fill='%23fff'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/styles.css?v=5" />
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <!-- Top Floating Header -->
+    <header class="top-bar" role="banner">
+      <button
+        type="button"
+        class="circle-btn"
+        id="profileBtn"
+        aria-label="Account and settings"
+        aria-haspopup="dialog"
+        title="Account & Settings"
+      >
+        <span class="avatar-initial" id="avatarInitial">A</span>
+      </button>
+
+      <nav class="segmented-control" role="tablist" aria-label="Primary view">
+        <div class="segmented-indicator" id="segmentedIndicator" aria-hidden="true"></div>
+        <button
+          type="button"
+          class="seg-btn is-active"
+          id="tabChat"
+          role="tab"
+          aria-selected="true"
+          aria-controls="chatView"
+          data-view="chat"
+        >
+          <svg class="seg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z" />
+          </svg>
+          <span>Chat</span>
+        </button>
+        <button
+          type="button"
+          class="seg-btn"
+          id="tabOverview"
+          role="tab"
+          aria-selected="false"
+          aria-controls="overviewView"
+          data-view="overview"
+        >
+          <svg class="seg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1.6" />
+            <rect x="14" y="3" width="7" height="7" rx="1.6" />
+            <rect x="3" y="14" width="7" height="7" rx="1.6" />
+            <rect x="14" y="14" width="7" height="7" rx="1.6" />
+          </svg>
+          <span>Overview</span>
+        </button>
+      </nav>
+
+      <button
+        type="button"
+        class="circle-btn"
+        id="vaultBtn"
+        aria-label="Open documents vault"
+        aria-haspopup="dialog"
+        title="Documents Vault"
+      >
+        <svg class="icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 20h16a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1Z" />
+          <path d="M8 9h6" />
+          <path d="M8 13h6" />
+          <path d="M8 17h3" />
+          <path d="M18 6v13a1 1 0 0 1-1 1" />
+        </svg>
+        <span class="vault-badge is-hidden" id="vaultBadge">0</span>
+      </button>
+    </header>
+
+    <!-- Main Viewport -->
+    <main class="main-content">
+      <!-- CHAT VIEW -->
+      <section
+        class="view view-chat is-active"
+        id="chatView"
+        role="tabpanel"
+        aria-labelledby="tabChat"
+      >
+        <div class="chat-scroll" id="chatScroll">
+          <!-- Calm Empty State matching screenshot aesthetic -->
+          <div class="chat-empty" id="chatEmpty">
+            <h1 class="wordmark" aria-label="Mindkeep">mindkeep</h1>
+            <div class="quick-prompts" aria-label="Quick actions">
+              <button type="button" class="quick-chip" data-action="upload">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="17 8 12 3 7 8" />
+                  <line x1="12" y1="3" x2="12" y2="15" />
+                </svg>
+                <span>Upload receipt</span>
+              </button>
+              <button type="button" class="quick-chip" data-prompt="Vy train ticket to Oslo 420 NOK commute">
+                <span>Log travel (NOK)</span>
+              </button>
+              <button type="button" class="quick-chip" data-prompt="Show my totals">
+                <span>Show totals</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Active Chat Messages -->
+          <div class="chat-thread" id="chatThread" aria-live="polite"></div>
+        </div>
+
+        <!-- Dropzone Overlay -->
+        <div class="drop-overlay" id="dropOverlay" aria-hidden="true">
+          <div class="drop-overlay-card">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+              <line x1="12" y1="18" x2="12" y2="12" />
+              <polyline points="9 15 12 12 15 15" />
+            </svg>
+            <p class="drop-title">Drop receipts or PDFs</p>
+            <p class="drop-sub">Images and PDF invoices are saved straight to your tax vault</p>
+          </div>
+        </div>
+
+        <!-- Bottom Floating Composer -->
+        <div class="composer-wrap">
+          <div class="composer-card" id="composerCard">
+            <!-- Queued attachments preview -->
+            <div class="pending-attachments is-hidden" id="pendingAttachments" aria-label="Attached files"></div>
+
+            <div class="composer-input-row">
+              <label for="chatInput" class="sr-only">Send a receipt or ask anything</label>
+              <textarea
+                id="chatInput"
+                class="composer-textarea"
+                rows="1"
+                placeholder="Send a receipt or ask anything..."
+                autocomplete="off"
+              ></textarea>
+            </div>
+
+            <div class="composer-toolbar">
+              <div class="toolbar-left">
+                <div class="popover-anchor">
+                  <button
+                    type="button"
+                    class="composer-circle-btn"
+                    id="attachBtn"
+                    aria-label="Add receipt or document"
+                    aria-haspopup="menu"
+                    aria-expanded="false"
+                    title="Attach or add entry"
+                  >
+                    <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <line x1="12" y1="5" x2="12" y2="19" />
+                      <line x1="5" y1="12" x2="19" y2="12" />
+                    </svg>
+                  </button>
+                  <div class="floating-menu is-hidden" id="attachMenu" role="menu">
+                    <button type="button" class="menu-item" role="menuitem" id="menuUploadFile">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                        <polyline points="14 2 14 8 20 8" />
+                      </svg>
+                      <span>Upload receipt / PDF</span>
+                    </button>
+                    <button type="button" class="menu-item" role="menuitem" id="menuTakePhoto">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                        <circle cx="12" cy="13" r="4" />
+                      </svg>
+                      <span>Scan with camera</span>
+                    </button>
+                    <button type="button" class="menu-item" role="menuitem" id="menuManualEntry">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                      </svg>
+                      <span>Manual entry</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="popover-anchor">
+                  <button
+                    type="button"
+                    class="composer-pill-btn"
+                    id="yearPillBtn"
+                    aria-label="Select tax year"
+                    aria-haspopup="menu"
+                    aria-expanded="false"
+                  >
+                    <span id="yearPillLabel">2026</span>
+                    <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="6 9 12 15 18 9" />
+                    </svg>
+                  </button>
+                  <div class="floating-menu is-hidden" id="yearMenu" role="menu">
+                    <button type="button" class="menu-item" role="menuitem" data-year="2026"><span>2026 tax year</span></button>
+                    <button type="button" class="menu-item" role="menuitem" data-year="2025"><span>2025 tax year</span></button>
+                    <button type="button" class="menu-item" role="menuitem" data-year="2024"><span>2024 tax year</span></button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="toolbar-right">
+                <button
+                  type="button"
+                  class="composer-icon-btn"
+                  id="scanBtn"
+                  aria-label="Quick scan receipt"
+                  title="Quick scan / camera"
+                >
+                  <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+                    <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+                    <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+                    <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+                    <line x1="7" y1="12" x2="17" y2="12" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="composer-icon-btn"
+                  id="micBtn"
+                  aria-label="Dictate receipt note"
+                  title="Voice note"
+                >
+                  <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                    <line x1="12" y1="19" x2="12" y2="23" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="primary-action-btn"
+                  id="primaryActionBtn"
+                  aria-label="Add receipt or send message"
+                  title="Add receipt / Send"
+                >
+                  <!-- Waveform icon (default idle state, echoing screenshot) -->
+                  <svg class="icon-sm icon-wave" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true">
+                    <line x1="5" y1="10" x2="5" y2="14" />
+                    <line x1="9.5" y1="6" x2="9.5" y2="18" />
+                    <line x1="14.5" y1="8.5" x2="14.5" y2="15.5" />
+                    <line x1="19" y1="10.5" x2="19" y2="13.5" />
+                  </svg>
+                  <!-- Send arrow icon (shown when input has content) -->
+                  <svg class="icon-sm icon-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="12" y1="19" x2="12" y2="5" />
+                    <polyline points="5 12 12 5 19 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <input type="file" id="fileInput" class="sr-only" accept="image/*,.pdf" multiple />
+          <input type="file" id="cameraInput" class="sr-only" accept="image/*" capture="environment" />
+        </div>
+      </section>
+
+      <!-- OVERVIEW VIEW -->
+      <section
+        class="view view-overview"
+        id="overviewView"
+        role="tabpanel"
+        aria-labelledby="tabOverview"
+        aria-hidden="true"
+      >
+        <div class="overview-inner">
+          <div class="overview-header">
+            <div>
+              <h2 class="overview-title">Tax Overview</h2>
+              <p class="overview-subtitle" id="overviewSubtitle">2026 · Totals divided strictly by currency</p>
+            </div>
+            <div class="overview-actions">
+              <button type="button" class="soft-pill-btn" id="overviewAddBtn">
+                <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                  <line x1="12" y1="5" x2="12" y2="19" />
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
+                <span>Add</span>
+              </button>
+              <button type="button" class="soft-pill-btn" id="exportCsvBtn">
+                <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                <span>Export CSV</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Filter strip -->
+          <div class="filter-strip">
+            <div class="currency-filters" id="currencyFilters" role="group" aria-label="Filter by currency"></div>
+            <button type="button" class="toggle-chip" id="deductibleToggle" aria-pressed="false">
+              <span>Deductible only</span>
+            </button>
+          </div>
+
+          <!-- Divided Currency Total Cards -->
+          <div class="currency-totals-grid" id="currencyTotalsGrid"></div>
+
+          <!-- Category Breakdown (Grouped per currency) -->
+          <div class="categories-wrapper" id="categoriesWrapper"></div>
+
+          <p class="currency-footnote">
+            Amounts are never combined across currencies. Each currency is kept separate for accurate tax reporting (e.g. NOK / DKK / EUR).
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Vault Slide-Over Drawer (Right circle icon) -->
+    <div class="drawer-backdrop is-hidden" id="vaultBackdrop" aria-hidden="true"></div>
+    <aside class="drawer" id="vaultDrawer" role="dialog" aria-modal="true" aria-labelledby="vaultTitle" aria-hidden="true">
+      <div class="drawer-header">
+        <div>
+          <h2 class="drawer-title" id="vaultTitle">Documents Vault</h2>
+          <p class="drawer-sub" id="vaultCountLabel">0 documents</p>
+        </div>
+        <button type="button" class="icon-close-btn" id="closeVaultBtn" aria-label="Close documents vault">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <div class="drawer-search-wrap">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <input type="search" id="vaultSearchInput" class="drawer-search" placeholder="Search merchant, category, currency..." />
+      </div>
+      <div class="drawer-body" id="vaultList"></div>
+    </aside>
+
+    <!-- Receipt Create / Edit Modal -->
+    <div class="modal-backdrop is-hidden" id="receiptModalBackdrop" aria-hidden="true">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="receiptModalTitle">
+        <div class="modal-header">
+          <h2 class="modal-title" id="receiptModalTitle">Add Receipt</h2>
+          <button type="button" class="icon-close-btn" id="closeReceiptModal" aria-label="Close modal">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+
+        <form id="receiptForm" class="modal-form">
+          <input type="hidden" id="entryId" />
+
+          <div class="attachment-preview-box is-hidden" id="modalAttachmentPreview"></div>
+
+          <div class="form-row">
+            <div class="form-field form-field-grow">
+              <label for="entryMerchant">Merchant / Description</label>
+              <input type="text" id="entryMerchant" placeholder="e.g. Elkjøp, DSB, Figma" required />
+            </div>
+          </div>
+
+          <div class="form-row form-row-2">
+            <div class="form-field">
+              <label for="entryAmount">Amount</label>
+              <input type="number" id="entryAmount" step="0.01" min="0.01" placeholder="0.00" required inputmode="decimal" />
+            </div>
+            <div class="form-field">
+              <label for="entryCurrency">Currency</label>
+              <select id="entryCurrency" required>
+                <option value="NOK">NOK (kr)</option>
+                <option value="DKK">DKK (kr)</option>
+                <option value="EUR">EUR (€)</option>
+                <option value="SEK">SEK (kr)</option>
+                <option value="USD">USD ($)</option>
+                <option value="GBP">GBP (£)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row form-row-2">
+            <div class="form-field">
+              <label for="entryCategory">Category</label>
+              <select id="entryCategory" required></select>
+            </div>
+            <div class="form-field">
+              <label for="entryDate">Date</label>
+              <input type="date" id="entryDate" required />
+            </div>
+          </div>
+
+          <div class="form-row form-row-2">
+            <div class="form-field">
+              <label for="entryTaxYear">Tax Year</label>
+              <select id="entryTaxYear" required>
+                <option value="2026">2026</option>
+                <option value="2025">2025</option>
+                <option value="2024">2024</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="entryStatus">Tax Status</label>
+              <select id="entryStatus">
+                <option value="deductible">Deductible</option>
+                <option value="review">Needs review</option>
+                <option value="personal">Non-deductible</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label for="entryNote">Note (optional)</label>
+            <textarea id="entryNote" rows="2" placeholder="Business purpose, invoice reference..."></textarea>
+          </div>
+
+          <div class="form-field">
+            <label for="modalFileInput" class="file-drop-inline">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+              <span id="modalFileLabel">Attach image or PDF receipt</span>
+            </label>
+            <input type="file" id="modalFileInput" class="sr-only" accept="image/*,.pdf" />
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn-danger-ghost is-hidden" id="deleteEntryBtn">Delete</button>
+            <div class="modal-footer-right">
+              <button type="button" class="btn-secondary" id="cancelReceiptModal">Cancel</button>
+              <button type="submit" class="btn-primary">Save receipt</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Profile / Settings Modal (Left 'A' circle icon) -->
+    <div class="modal-backdrop is-hidden" id="profileModalBackdrop" aria-hidden="true">
+      <div class="modal-card modal-card-sm" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+        <div class="modal-header">
+          <h2 class="modal-title" id="profileModalTitle">Settings</h2>
+          <button type="button" class="icon-close-btn" id="closeProfileModal" aria-label="Close settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+        <div class="settings-body">
+          <div class="form-field">
+            <label for="profileNameInput">Your Name</label>
+            <input type="text" id="profileNameInput" placeholder="Alex" maxlength="40" />
+          </div>
+          <div class="form-field">
+            <label for="defaultCurrencySelect">Default Currency (when omitted)</label>
+            <select id="defaultCurrencySelect">
+              <option value="NOK">NOK</option>
+              <option value="DKK">DKK</option>
+              <option value="EUR">EUR</option>
+              <option value="SEK">SEK</option>
+              <option value="USD">USD</option>
+              <option value="GBP">GBP</option>
+            </select>
+          </div>
+          <div class="settings-divider"></div>
+          <div class="settings-actions">
+            <button type="button" class="menu-item" id="exportJsonBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <span>Download backup (JSON)</span>
+            </button>
+            <button type="button" class="menu-item" id="clearChatBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z" />
+              </svg>
+              <span>Clear chat history</span>
+            </button>
+            <button type="button" class="menu-item" id="resetSampleBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="1 4 1 10 7 10" />
+                <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+              </svg>
+              <span>Reset sample tax receipts</span>
+            </button>
+            <button type="button" class="menu-item menu-item-danger" id="clearAllDataBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="3 6 5 6 21 6" />
+                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                <path d="M10 11v6" />
+                <path d="M14 11v6" />
+              </svg>
+              <span>Delete all receipts</span>
+            </button>
+          </div>
+          <p class="settings-hint">Data is stored locally in your browser. Nothing leaves your device.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Image Lightbox -->
+    <div class="modal-backdrop is-hidden" id="lightboxBackdrop" aria-hidden="true">
+      <div class="lightbox-wrap">
+        <button type="button" class="circle-btn lightbox-close" id="closeLightboxBtn" aria-label="Close preview">
+          <svg class="icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+        <img id="lightboxImg" src="" alt="Receipt preview" />
+        <p class="lightbox-caption" id="lightboxCaption"></p>
+      </div>
+    </div>
+
+    <!-- Subtle Toast Notification -->
+    <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+  </div>
+
+  <script src="js/data.js?v=5"></script>
+  <script src="js/parser.js?v=5"></script>
+  <script src="js/app.js?v=5"></script>
+</body>
+</html>

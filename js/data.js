@@ -1,0 +1,391 @@
+/* ==========================================================================
+   Mindkeep — Data Layer, Categories, Currencies & Persistence
+   ========================================================================== */
+
+(function (global) {
+  const STORAGE_KEY = "mindkeep_tax_state_v1";
+
+  const CURRENCIES = [
+    { code: "NOK", label: "NOK", symbol: "kr", locale: "nb-NO" },
+    { code: "DKK", label: "DKK", symbol: "kr", locale: "da-DK" },
+    { code: "EUR", label: "EUR", symbol: "€", locale: "nb-NO" },
+    { code: "SEK", label: "SEK", symbol: "kr", locale: "sv-SE" },
+    { code: "USD", label: "USD", symbol: "$", locale: "en-US" },
+    { code: "GBP", label: "GBP", symbol: "£", locale: "en-GB" },
+  ];
+
+  const CATEGORIES = [
+    {
+      id: "home-office",
+      name: "Home Office",
+      icon: "home",
+      keywords: ["internet", "broadband", "fiber", "telenor", "telia", "altibox", "desk", "chair", "ikea", "electricity", "strøm", "office", "kontor", "rent"],
+    },
+    {
+      id: "software",
+      name: "Software & Tools",
+      icon: "laptop",
+      keywords: ["software", "saas", "figma", "notion", "github", "adobe", "microsoft", "openai", "google", "icloud", "domain", "hosting", "vercel", "aws", "hetzner", "app", "subscription", "lisens"],
+    },
+    {
+      id: "travel",
+      name: "Work Travel",
+      icon: "plane",
+      keywords: ["flight", "fly", "sas", "norwegian", "hotel", "hotell", "airbnb", "conference", "konferanse", "dsb", "taxi", "uber", "bolt", "airport", "flytoget", "trip", "reise"],
+    },
+    {
+      id: "commute",
+      name: "Commute & Transit",
+      icon: "train-front",
+      keywords: ["commute", "pendling", "ruter", "vy", "nsb", "metro", "tram", "bus", "train", "tog", "parking", "parkering", "toll", "bompenger", "easypark", "reb", "rejsekort"],
+    },
+    {
+      id: "equipment",
+      name: "Equipment & Gear",
+      icon: "headphones",
+      keywords: ["equipment", "utstyr", "laptop", "macbook", "monitor", "keyboard", "mouse", "headphone", "elkjøp", "power", "komplett", "elgiganten", "proshop", "apple", "phone", "mobil", "hardware"],
+    },
+    {
+      id: "union",
+      name: "Union & Dues",
+      icon: "users",
+      keywords: ["union", "fagforening", "tekna", "nito", "lo", "akademikerne", "ida", "dues", "kontingent", "membership", "medlemskap"],
+    },
+    {
+      id: "health",
+      name: "Health & Medical",
+      icon: "stethoscope",
+      keywords: ["health", "medical", "doctor", "lege", "dentist", "tannlege", "pharmacy", "apotek", "vitus", "clinic", "klinikk", "physio", "fysio", "optician", "briller", "specsavers"],
+    },
+    {
+      id: "charity",
+      name: "Charity & Donations",
+      icon: "heart",
+      keywords: ["charity", "donation", "gave", "røde kors", "red cross", "unicef", "amnesty", "kirkens", "kreftforeningen", "redd barna", "veldedighet"],
+    },
+    {
+      id: "education",
+      name: "Books & Education",
+      icon: "book-open",
+      keywords: ["book", "bok", "course", "kurs", "udemy", "coursera", "workshop", "seminar", "tuition", "ark", "norli", "saxo", "education", "utdanning"],
+    },
+    {
+      id: "other",
+      name: "Other / Uncategorized",
+      icon: "receipt-text",
+      keywords: [],
+    },
+  ];
+
+  // Crisp Lucide stroke icon paths (24x24 viewBox, rounded caps/joins)
+  const ICON_PATHS = {
+    home: `<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>`,
+    laptop: `<path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"/>`,
+    plane: `<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>`,
+    "train-front": `<path d="M8 3.1V7a4 4 0 0 0 8 0V3.1"/><path d="m9 15-1-1"/><path d="m15 15 1-1"/><path d="M9 19c-2.8 0-5-2.2-5-5v-4a8 8 0 0 1 16 0v4c0 2.8-2.2 5-5 5Z"/><path d="m8 19-2 3"/><path d="m16 19 2 3"/>`,
+    headphones: `<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>`,
+    users: `<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>`,
+    stethoscope: `<path d="M11 2v2"/><path d="M5 2v2"/><path d="M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1"/><path d="M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/>`,
+    heart: `<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>`,
+    "book-open": `<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>`,
+    "receipt-text": `<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M13 16H8"/>`,
+    "file-text": `<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>`,
+    paperclip: `<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>`,
+  };
+
+  function iconSvg(name, sizeClass = "ui-icon-md") {
+    const body = ICON_PATHS[name] || ICON_PATHS["receipt-text"];
+    return `<svg class="ui-icon ${sizeClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  }
+
+  const CATEGORY_MAP = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
+
+  function getCategory(id) {
+    return CATEGORY_MAP[id] || CATEGORY_MAP.other;
+  }
+
+  function formatMoney(amount, currency) {
+    const num = Number(amount) || 0;
+    const formatted = new Intl.NumberFormat("nb-NO", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(num);
+    return `${currency} ${formatted}`;
+  }
+
+  function formatDateShort(isoDate) {
+    if (!isoDate) return "";
+    const d = new Date(isoDate + "T00:00:00");
+    if (Number.isNaN(d.getTime())) return isoDate;
+    return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  }
+
+  function todayIso() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
+  function createId(prefix = "id") {
+    return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  }
+
+  function createSampleReceipts() {
+    return [
+      {
+        id: "rcp_sample_1",
+        merchant: "Altibox Fiber Internet",
+        amount: 649,
+        currency: "NOK",
+        category: "home-office",
+        date: "2026-11-28",
+        taxYear: "2026",
+        status: "deductible",
+        note: "Monthly home office internet invoice",
+        attachment: { name: "altibox-nov-2026.pdf", type: "application/pdf", dataUrl: null },
+        createdAt: 1795824000000,
+      },
+      {
+        id: "rcp_sample_2",
+        merchant: "Elkjøp — Dell 27\" Monitor",
+        amount: 4290,
+        currency: "NOK",
+        category: "equipment",
+        date: "2026-10-14",
+        taxYear: "2026",
+        status: "deductible",
+        note: "External display for remote work desk",
+        attachment: { name: "elkjop-monitor-receipt.pdf", type: "application/pdf", dataUrl: null },
+        createdAt: 1791936000000,
+      },
+      {
+        id: "rcp_sample_3",
+        merchant: "Vy Commute Pass",
+        amount: 1280,
+        currency: "NOK",
+        category: "commute",
+        date: "2026-11-01",
+        taxYear: "2026",
+        status: "deductible",
+        note: "Monthly rail pass Oslo–Asker",
+        attachment: null,
+        createdAt: 1793491200000,
+      },
+      {
+        id: "rcp_sample_4",
+        merchant: "Tekna Union Dues",
+        amount: 465,
+        currency: "NOK",
+        category: "union",
+        date: "2026-12-01",
+        taxYear: "2026",
+        status: "deductible",
+        note: "Annual tax-deductible union membership fee",
+        attachment: { name: "tekna-kontingent-2026.pdf", type: "application/pdf", dataUrl: null },
+        createdAt: 1796083200000,
+      },
+      {
+        id: "rcp_sample_5",
+        merchant: "Røde Kors Donation",
+        amount: 1500,
+        currency: "NOK",
+        category: "charity",
+        date: "2026-09-20",
+        taxYear: "2026",
+        status: "deductible",
+        note: "Approved charity contribution receipt",
+        attachment: { name: "rodekors-kvittering.pdf", type: "application/pdf", dataUrl: null },
+        createdAt: 1789862400000,
+      },
+      {
+        id: "rcp_sample_6",
+        merchant: "DSB Train Copenhagen",
+        amount: 418,
+        currency: "DKK",
+        category: "travel",
+        date: "2026-10-08",
+        taxYear: "2026",
+        status: "deductible",
+        note: "Client workshop trip in Denmark",
+        attachment: { name: "dsb-ticket-cph.pdf", type: "application/pdf", dataUrl: null },
+        createdAt: 1791417600000,
+      },
+      {
+        id: "rcp_sample_7",
+        merchant: "Scandic Kødbyen Hotel",
+        amount: 1890,
+        currency: "DKK",
+        category: "travel",
+        date: "2026-10-09",
+        taxYear: "2026",
+        status: "deductible",
+        note: "1 night stay for Copenhagen conference",
+        attachment: { name: "scandic-folio-dkk.pdf", type: "application/pdf", dataUrl: null },
+        createdAt: 1791504000000,
+      },
+      {
+        id: "rcp_sample_8",
+        merchant: "Saxo Technical Books",
+        amount: 345.5,
+        currency: "DKK",
+        category: "education",
+        date: "2026-08-22",
+        taxYear: "2026",
+        status: "review",
+        note: "Reference book bought in Denmark",
+        attachment: null,
+        createdAt: 1787356800000,
+      },
+      {
+        id: "rcp_sample_9",
+        merchant: "Figma Professional",
+        amount: 15,
+        currency: "EUR",
+        category: "software",
+        date: "2026-12-03",
+        taxYear: "2026",
+        status: "deductible",
+        note: "Monthly design & documentation software",
+        attachment: { name: "figma-invoice-dec.pdf", type: "application/pdf", dataUrl: null },
+        createdAt: 1796256000000,
+      },
+      {
+        id: "rcp_sample_10",
+        merchant: "Hetzner Cloud Server",
+        amount: 24.9,
+        currency: "EUR",
+        category: "software",
+        date: "2026-11-30",
+        taxYear: "2026",
+        status: "deductible",
+        note: "EU cloud hosting invoice",
+        attachment: { name: "hetzner-2026-11.pdf", type: "application/pdf", dataUrl: null },
+        createdAt: 1795996800000,
+      },
+      {
+        id: "rcp_sample_11",
+        merchant: "Power — Wireless Keyboard",
+        amount: 1199,
+        currency: "NOK",
+        category: "equipment",
+        date: "2025-11-18",
+        taxYear: "2025",
+        status: "deductible",
+        note: "Previous tax year equipment",
+        attachment: null,
+        createdAt: 1763424000000,
+      },
+    ];
+  }
+
+  function defaultState() {
+    return {
+      profileName: "Alex",
+      defaultCurrency: "NOK",
+      activeTaxYear: "2026",
+      receipts: createSampleReceipts(),
+      messages: [],
+    };
+  }
+
+  function loadState() {
+    try {
+      const raw = global.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultState();
+      const parsed = JSON.parse(raw);
+      return {
+        ...defaultState(),
+        ...parsed,
+        receipts: Array.isArray(parsed.receipts) ? parsed.receipts : createSampleReceipts(),
+        messages: Array.isArray(parsed.messages) ? parsed.messages : [],
+      };
+    } catch {
+      return defaultState();
+    }
+  }
+
+  function saveState(state) {
+    try {
+      global.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Computes strictly divided totals per currency.
+   * Never sums different currencies together.
+   */
+  function groupByCurrency(receipts) {
+    const map = new Map();
+    for (const r of receipts) {
+      const cur = (r.currency || "NOK").toUpperCase();
+      if (!map.has(cur)) {
+        map.set(cur, {
+          currency: cur,
+          total: 0,
+          deductibleTotal: 0,
+          count: 0,
+          categories: new Map(),
+        });
+      }
+      const bucket = map.get(cur);
+      const amt = Number(r.amount) || 0;
+      bucket.total += amt;
+      if (r.status === "deductible") bucket.deductibleTotal += amt;
+      bucket.count += 1;
+
+      const catId = r.category || "other";
+      if (!bucket.categories.has(catId)) {
+        bucket.categories.set(catId, {
+          category: getCategory(catId),
+          total: 0,
+          items: [],
+        });
+      }
+      const catBucket = bucket.categories.get(catId);
+      catBucket.total += amt;
+      catBucket.items.push(r);
+    }
+
+    const preferredOrder = ["NOK", "DKK", "EUR", "SEK", "USD", "GBP"];
+    return Array.from(map.values())
+      .map((bucket) => ({
+        ...bucket,
+        categories: Array.from(bucket.categories.values())
+          .map((cb) => ({
+            ...cb,
+            items: cb.items.sort((a, b) => (b.date || "").localeCompare(a.date || "")),
+          }))
+          .sort((a, b) => b.total - a.total),
+      }))
+      .sort((a, b) => {
+        const ai = preferredOrder.indexOf(a.currency);
+        const bi = preferredOrder.indexOf(b.currency);
+        if (ai !== -1 && bi !== -1) return ai - bi;
+        if (ai !== -1) return -1;
+        if (bi !== -1) return 1;
+        return a.currency.localeCompare(b.currency);
+      });
+  }
+
+  global.MindkeepData = {
+    STORAGE_KEY,
+    CURRENCIES,
+    CATEGORIES,
+    getCategory,
+    iconSvg,
+    formatMoney,
+    formatDateShort,
+    todayIso,
+    createId,
+    createSampleReceipts,
+    defaultState,
+    loadState,
+    saveState,
+    groupByCurrency,
+  };
+})(window);
