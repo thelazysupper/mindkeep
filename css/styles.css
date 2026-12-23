@@ -275,12 +275,12 @@ img {
   font-variant-numeric: tabular-nums;
 }
 
-/* Segmented Control (Chat / Overview) */
+/* Segmented Control (Chat / Overview / Days) */
 .segmented-control {
   position: relative;
   justify-self: center;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   align-items: center;
   padding: 3.5px;
   border-radius: var(--radius-pill);
@@ -289,8 +289,8 @@ img {
   box-shadow: inset 0 1px 2px rgba(20, 20, 18, 0.04);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  min-width: 214px;
-  max-width: 256px;
+  min-width: 248px;
+  max-width: 344px;
 }
 
 .segmented-indicator {
@@ -298,7 +298,7 @@ img {
   top: 3.5px;
   left: 3.5px;
   bottom: 3.5px;
-  width: calc(50% - 3.5px);
+  width: calc((100% - 7px) / 3);
   border-radius: var(--radius-pill);
   background: var(--bg-surface);
   box-shadow: var(--shadow-pill);
@@ -310,17 +310,21 @@ img {
   transform: translateX(100%);
 }
 
+.segmented-control[data-active="days"] .segmented-indicator {
+  transform: translateX(200%);
+}
+
 .seg-btn {
   position: relative;
   z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  height: 35px;
-  padding: 0 15px;
+  gap: 5px;
+  height: 34px;
+  padding: 0 10px;
   border-radius: var(--radius-pill);
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 500;
   color: var(--text-muted);
   transition: color var(--t-fast);
@@ -337,8 +341,8 @@ img {
 }
 
 .seg-icon {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   flex-shrink: 0;
 }
 
@@ -2827,5 +2831,376 @@ img {
   .guidance-grid {
     grid-template-columns: repeat(2, 1fr);
     gap: 16px;
+  }
+
+  .segmented-control {
+    min-width: 312px;
+  }
+
+  .seg-btn {
+    height: 36px;
+    padding: 0 16px;
+    font-size: 13.5px;
+    gap: 6px;
+  }
+}
+
+/* ==========================================================================
+   Days View — Country Workday Tracking Calendar
+   ========================================================================== */
+
+.view-days {
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding: calc(var(--header-h) + var(--safe-top) + 12px) 16px calc(36px + var(--safe-bottom));
+}
+
+.days-inner {
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.days-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.days-summary-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 22px;
+  box-shadow: var(--shadow-card);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.days-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.days-card-value {
+  font-size: clamp(1.5rem, 4.5vw, 1.95rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.days-card-sub {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.days-ratio-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  box-shadow: var(--shadow-card);
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ratio-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--text-secondary);
+}
+
+.ratio-bar {
+  display: flex;
+  width: 100%;
+  height: 9px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-track);
+  overflow: hidden;
+  gap: 2px;
+}
+
+.ratio-seg {
+  height: 100%;
+  transition: width 320ms var(--ease-out);
+}
+
+.ratio-seg.is-dk {
+  background: #c88a2e;
+}
+
+.ratio-seg.is-no {
+  background: var(--accent);
+}
+
+.ratio-seg.is-other {
+  background: #8f8e88;
+}
+
+.days-calendar-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 24px;
+  box-shadow: var(--shadow-card);
+  padding: 18px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cal-nav-btn {
+  width: 36px;
+  height: 36px;
+}
+
+.cal-month-title {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+}
+
+.cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+
+.cal-cell {
+  aspect-ratio: 1 / 1;
+  min-height: 44px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  background: var(--bg-canvas);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  transition: transform var(--t-fast), border-color var(--t-fast), background var(--t-fast);
+  user-select: none;
+}
+
+.cal-cell:hover:not(.is-empty) {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.cal-cell:active:not(.is-empty) {
+  transform: scale(0.95);
+}
+
+.cal-cell.is-empty {
+  background: transparent;
+  pointer-events: none;
+}
+
+.cal-cell.is-today {
+  box-shadow: inset 0 0 0 1.5px var(--text-primary);
+}
+
+.cal-cell.is-dk {
+  background: var(--cur-dkk-bg);
+  color: var(--cur-dkk-fg);
+}
+
+.cal-cell.is-no {
+  background: var(--cur-nok-bg);
+  color: var(--cur-nok-fg);
+}
+
+.cal-cell.is-other {
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+}
+
+.cal-day-num {
+  font-size: 13.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.cal-day-code {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  opacity: 0.85;
+}
+
+.cal-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.cal-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cal-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+}
+
+.cal-dot.is-dk { background: #c88a2e; }
+.cal-dot.is-no { background: var(--accent); }
+.cal-dot.is-other { background: #8f8e88; }
+
+.cal-legend-hint {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+/* Travel working location suggestion card in Chat */
+.travel-suggest-card {
+  width: 100%;
+  max-width: 440px;
+  background: var(--bg-surface);
+  border: 1px solid rgba(29, 125, 142, 0.22);
+  border-radius: 18px;
+  box-shadow: var(--shadow-card);
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.travel-suggest-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.travel-suggest-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.travel-suggest-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.travel-suggest-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.travel-suggest-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.travel-suggest-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-pill-sm {
+  height: 32px;
+  padding: 0 13px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  transition: background var(--t-fast);
+}
+
+.btn-pill-sm:hover {
+  background: var(--accent-hover);
+}
+
+.btn-pill-sm.is-added {
+  background: var(--status-deductible-bg);
+  color: var(--status-deductible-fg);
+  cursor: default;
+}
+
+@media (min-width: 640px) {
+  .days-summary-grid.has-other {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (min-width: 768px) {
+  .view-days {
+    padding: calc(var(--header-h) + 24px) 28px 56px;
+  }
+
+  .days-calendar-card {
+    padding: 22px 24px 18px;
+  }
+
+  .cal-grid {
+    gap: 8px;
+  }
+
+  .cal-cell {
+    aspect-ratio: auto;
+    min-height: 58px;
   }
 }

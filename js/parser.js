@@ -127,6 +127,55 @@
     return { type: "receipt" };
   }
 
+  function detectTravelSuggestion(text, fallbackDate, currency, category) {
+    const lower = (text || "").toLowerCase();
+    const isTravel =
+      category === "travel" ||
+      /\b(flight|fly|sas|norwegian|klm|hotel|hotell|scandic|thon|clarion|airbnb|dsb|vy|train|tog|ferry|dfds|color line|trip|reise|conference|konferanse|copenhagen|københavn|oslo|bergen|trondheim|aarhus|odense|denmark|norway)\b/i.test(
+        lower
+      );
+    if (!isTravel) return null;
+
+    // Detect country from explicit city/country cues, else currency
+    let country = "OTHER";
+    if (/\b(copenhagen|københavn|cph|aarhus|odense|denmark|danmark|dsb|rejsekort)\b/i.test(lower)) {
+      country = "DK";
+    } else if (/\b(oslo|osl|bergen|trondheim|stavanger|norway|norge|vy|flytoget|nsb)\b/i.test(lower)) {
+      country = "NO";
+    } else if (currency === "DKK") {
+      country = "DK";
+    } else if (currency === "NOK") {
+      country = "NO";
+    } else {
+      return null;
+    }
+
+    // Detect ISO date range (e.g. "2026-10-08 to 2026-10-12")
+    const isoMatches = text.match(/\b(20\d{2}-\d{2}-\d{2})\b/g);
+    let startDate = fallbackDate;
+    let endDate = fallbackDate;
+    if (isoMatches && isoMatches.length >= 2) {
+      startDate = isoMatches[0];
+      endDate = isoMatches[1];
+    } else if (isoMatches && isoMatches.length === 1) {
+      startDate = isoMatches[0];
+      endDate = isoMatches[0];
+    } else {
+      const euMatches = text.match(/\b(\d{1,2})[./](\d{1,2})[./](20\d{2})\b/g);
+      if (euMatches && euMatches.length >= 1) {
+        const toIso = (s) => {
+          const p = s.split(/[./]/);
+          return `${p[2]}-${p[1].padStart(2, "0")}-${p[0].padStart(2, "0")}`;
+        };
+        startDate = toIso(euMatches[0]);
+        endDate = euMatches.length >= 2 ? toIso(euMatches[1]) : startDate;
+      }
+    }
+
+    const label = country === "DK" ? "Work trip in Denmark" : "Work trip in Norway";
+    return { country, startDate, endDate, label };
+  }
+
   function parseMessage(text, attachment, defaultCurrency = "NOK", activeTaxYear = "2026") {
     const safeText = (text || "").trim();
     if (!attachment && safeText) {
@@ -148,6 +197,7 @@
 
     const taxYearFromDate = date ? date.slice(0, 4) : activeTaxYear;
     const taxYear = ["2024", "2025", "2026"].includes(taxYearFromDate) ? taxYearFromDate : activeTaxYear;
+    const suggestedWorkDays = detectTravelSuggestion(combinedText, date, currency, category);
 
     return {
       type: "receipt",
@@ -161,6 +211,7 @@
         taxYear,
         status: category === "other" ? "review" : "deductible",
         note: safeText && attachment ? safeText : "",
+        suggestedWorkDays,
       },
     };
   }

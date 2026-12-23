@@ -15,6 +15,9 @@
   let activeViewerReceiptId = null;
   let activeViewerBlobUrl = null;
   let activeViewerDownload = null;
+  const nowDt = new Date();
+  let calendarYear = nowDt.getFullYear();
+  let calendarMonth = nowDt.getMonth();
   let pendingAttachments = [];
   let modalAttachment = null;
   let toastTimer = null;
@@ -28,8 +31,28 @@
     segmentedControl: document.querySelector(".segmented-control"),
     tabChat: $("tabChat"),
     tabOverview: $("tabOverview"),
+    tabDays: $("tabDays"),
     chatView: $("chatView"),
     overviewView: $("overviewView"),
+    daysView: $("daysView"),
+
+    daysSubtitle: $("daysSubtitle"),
+    logRangeBtn: $("logRangeBtn"),
+    exportDaysCsvBtn: $("exportDaysCsvBtn"),
+    daysSummaryGrid: $("daysSummaryGrid"),
+    daysRatioCard: $("daysRatioCard"),
+    calPrevBtn: $("calPrevBtn"),
+    calNextBtn: $("calNextBtn"),
+    calMonthTitle: $("calMonthTitle"),
+    calGrid: $("calGrid"),
+
+    dayRangeModalBackdrop: $("dayRangeModalBackdrop"),
+    closeDayRangeModal: $("closeDayRangeModal"),
+    cancelDayRangeBtn: $("cancelDayRangeBtn"),
+    dayRangeForm: $("dayRangeForm"),
+    rangeCountry: $("rangeCountry"),
+    rangeStart: $("rangeStart"),
+    rangeEnd: $("rangeEnd"),
 
     avatarInitial: $("avatarInitial"),
     profileBtn: $("profileBtn"),
@@ -316,23 +339,32 @@
      ------------------------------------------------------------------------ */
 
   function switchView(target) {
-    activeView = target === "overview" ? "overview" : "chat";
+    activeView = target === "overview" || target === "days" ? target : "chat";
     els.segmentedControl.setAttribute("data-active", activeView);
 
     const isChat = activeView === "chat";
+    const isOverview = activeView === "overview";
+    const isDays = activeView === "days";
+
     els.tabChat.classList.toggle("is-active", isChat);
     els.tabChat.setAttribute("aria-selected", String(isChat));
-    els.tabOverview.classList.toggle("is-active", !isChat);
-    els.tabOverview.setAttribute("aria-selected", String(!isChat));
+    els.tabOverview.classList.toggle("is-active", isOverview);
+    els.tabOverview.setAttribute("aria-selected", String(isOverview));
+    els.tabDays.classList.toggle("is-active", isDays);
+    els.tabDays.setAttribute("aria-selected", String(isDays));
 
     els.chatView.classList.toggle("is-active", isChat);
     els.chatView.setAttribute("aria-hidden", String(!isChat));
-    els.overviewView.classList.toggle("is-active", !isChat);
-    els.overviewView.setAttribute("aria-hidden", String(isChat));
+    els.overviewView.classList.toggle("is-active", isOverview);
+    els.overviewView.setAttribute("aria-hidden", String(!isOverview));
+    els.daysView.classList.toggle("is-active", isDays);
+    els.daysView.setAttribute("aria-hidden", String(!isDays));
 
     closeAllMenus();
-    if (!isChat) {
+    if (isOverview) {
       renderOverview();
+    } else if (isDays) {
+      renderDays();
     }
   }
 
@@ -899,10 +931,42 @@
           extra = renderSummaryCardHtml(msg.summary);
         }
 
+        let suggestHtml = "";
+        if (msg.travelSuggestion && !msg.travelSuggestion.dismissed) {
+          const s = msg.travelSuggestion;
+          const days = Data.expandDateRange(s.startDate, s.endDate);
+          const meta = Data.COUNTRY_META[s.country] || Data.COUNTRY_META.OTHER;
+          const dateLabel =
+            s.startDate === s.endDate
+              ? Data.formatDateShort(s.startDate)
+              : `${Data.formatDateShort(s.startDate)} – ${Data.formatDateShort(s.endDate)}`;
+          const countLabel = `${days.length} ${days.length === 1 ? "day" : "days"}`;
+          suggestHtml = `
+            <div class="travel-suggest-card">
+              <div class="travel-suggest-left">
+                <span class="travel-suggest-icon" aria-hidden="true">${Data.iconSvg("map-pin", "ui-icon-md")}</span>
+                <div class="travel-suggest-copy">
+                  <span class="travel-suggest-title">Add working location: ${escapeHtml(meta.name)}</span>
+                  <span class="travel-suggest-sub">${escapeHtml(dateLabel)} · ${escapeHtml(countLabel)}</span>
+                </div>
+              </div>
+              <div class="travel-suggest-actions">
+                ${
+                  s.added
+                    ? `<button type="button" class="btn-pill-sm is-added" data-goto-days="1">${Data.iconSvg("check", "ui-icon-xs")} Added</button>`
+                    : `<button type="button" class="btn-pill-sm" data-apply-travel="${escapeHtml(msg.id)}">${Data.iconSvg("calendar-days", "ui-icon-xs")} Add to Days</button>
+                       <button type="button" class="text-link-btn" data-dismiss-travel="${escapeHtml(msg.id)}">Dismiss</button>`
+                }
+              </div>
+            </div>
+          `;
+        }
+
         return `
           <div class="msg-row is-assistant">
             ${msg.text ? `<div class="msg-assistant-text">${msg.text}</div>` : ""}
             ${extra}
+            ${suggestHtml}
           </div>
         `;
       })
@@ -972,9 +1036,10 @@
           for (let idx = 0; idx < result.receipts.length; idx++) {
             const extracted = result.receipts[idx];
             const linkedAtt = attachments[idx] || (attachments.length === 1 ? attachments[0] : null);
+            const { suggestedWorkDays, ...receiptFields } = extracted;
             const receipt = {
               id: Data.createId("rcp"),
-              ...extracted,
+              ...receiptFields,
               attachment: linkedAtt ? { name: linkedAtt.name, type: linkedAtt.type, dataUrl: linkedAtt.dataUrl } : null,
               createdAt: Date.now() + idx,
             };
@@ -987,6 +1052,7 @@
               role: "assistant",
               text: idx === 0 ? escapeHtml(result.reply) : "",
               receiptId: receipt.id,
+              travelSuggestion: suggestedWorkDays ? { ...suggestedWorkDays, added: false, dismissed: false } : null,
               createdAt: Date.now() + idx + 1,
             });
           }
@@ -1024,9 +1090,10 @@
     if (attachments.length > 0) {
       attachments.forEach((att, idx) => {
         const parsed = Parser.parseMessage(idx === 0 ? text : "", att, state.defaultCurrency, state.activeTaxYear);
+        const { suggestedWorkDays, ...draftFields } = parsed.draft;
         const receipt = {
           id: Data.createId("rcp"),
-          ...parsed.draft,
+          ...draftFields,
           attachment: { name: att.name, type: att.type, dataUrl: att.dataUrl },
           createdAt: Date.now() + idx,
         };
@@ -1043,6 +1110,7 @@
           role: "assistant",
           text: noteText,
           receiptId: receipt.id,
+          travelSuggestion: suggestedWorkDays ? { ...suggestedWorkDays, added: false, dismissed: false } : null,
           createdAt: Date.now() + idx + 1,
         });
 
@@ -1096,9 +1164,10 @@
         createdAt: Date.now(),
       });
     } else {
+      const { suggestedWorkDays, ...draftFields } = result.draft;
       const receipt = {
         id: Data.createId("rcp"),
-        ...result.draft,
+        ...draftFields,
         attachment: null,
         createdAt: Date.now(),
       };
@@ -1112,6 +1181,7 @@
         role: "assistant",
         text: msgText,
         receiptId: receipt.id,
+        travelSuggestion: suggestedWorkDays ? { ...suggestedWorkDays, added: false, dismissed: false } : null,
         createdAt: Date.now(),
       });
       if (result.needsAmount) {
@@ -1342,6 +1412,150 @@
   }
 
   /* ------------------------------------------------------------------------
+     Days View — Country Workday Tracker
+     ------------------------------------------------------------------------ */
+
+  function cycleCountry(current) {
+    if (!current) return "DK";
+    if (current === "DK") return "NO";
+    if (current === "NO") return "OTHER";
+    return null;
+  }
+
+  function getCountryCountsForYear(year) {
+    const map = state.countryDays || {};
+    const prefix = `${year}-`;
+    let dk = 0;
+    let no = 0;
+    let other = 0;
+    for (const [iso, country] of Object.entries(map)) {
+      if (!iso.startsWith(prefix)) continue;
+      if (country === "DK") dk++;
+      else if (country === "NO") no++;
+      else if (country === "OTHER") other++;
+    }
+    return { dk, no, other, total: dk + no + other };
+  }
+
+  function renderDays() {
+    if (!els.calGrid) return;
+    if (!state.countryDays || typeof state.countryDays !== "object") state.countryDays = {};
+
+    const year = String(calendarYear);
+    const counts = getCountryCountsForYear(year);
+    const dkPct = counts.total > 0 ? Math.round((counts.dk / counts.total) * 100) : 0;
+    const noPct = counts.total > 0 ? Math.round((counts.no / counts.total) * 100) : 0;
+    const otherPct = counts.total > 0 ? Math.max(0, 100 - dkPct - noPct) : 0;
+
+    els.daysSubtitle.textContent = `${year} · ${counts.total} logged ${counts.total === 1 ? "day" : "days"} for tax documentation`;
+
+    els.daysSummaryGrid.classList.toggle("has-other", counts.other > 0);
+    els.daysSummaryGrid.innerHTML = `
+      <div class="days-summary-card">
+        <div class="days-card-head">
+          <span class="cur-badge" data-cur="DKK">DK</span>
+          <span class="ctc-count">Denmark</span>
+        </div>
+        <div class="days-card-value">${counts.dk} <span style="font-size:0.55em;font-weight:500;color:var(--text-muted)">days</span></div>
+        <div class="days-card-sub">${counts.total ? `${dkPct}% of logged days` : "No days yet"}</div>
+      </div>
+      <div class="days-summary-card">
+        <div class="days-card-head">
+          <span class="cur-badge" data-cur="NOK">NO</span>
+          <span class="ctc-count">Norway</span>
+        </div>
+        <div class="days-card-value">${counts.no} <span style="font-size:0.55em;font-weight:500;color:var(--text-muted)">days</span></div>
+        <div class="days-card-sub">${counts.total ? `${noPct}% of logged days` : "No days yet"}</div>
+      </div>
+      ${
+        counts.other > 0
+          ? `<div class="days-summary-card">
+              <div class="days-card-head">
+                <span class="cat-pill">Other</span>
+                <span class="ctc-count">Abroad</span>
+              </div>
+              <div class="days-card-value">${counts.other} <span style="font-size:0.55em;font-weight:500;color:var(--text-muted)">days</span></div>
+              <div class="days-card-sub">${otherPct}% of logged days</div>
+            </div>`
+          : ""
+      }
+    `;
+
+    const targetRule = state.taxProfile?.ruleSummary ? `Rule: ${escapeHtml(state.taxProfile.ruleSummary)}` : "DK / NO Split";
+    els.daysRatioCard.innerHTML = `
+      <div class="ratio-head">
+        <span>${targetRule}</span>
+        <span>${counts.total ? `${dkPct}% DK · ${noPct}% NO${counts.other ? ` · ${otherPct}% Other` : ""}` : "Tap calendar days below"}</span>
+      </div>
+      <div class="ratio-bar" role="img" aria-label="Country day distribution">
+        ${counts.dk ? `<div class="ratio-seg is-dk" style="width:${dkPct}%"></div>` : ""}
+        ${counts.no ? `<div class="ratio-seg is-no" style="width:${noPct}%"></div>` : ""}
+        ${counts.other ? `<div class="ratio-seg is-other" style="width:${otherPct}%"></div>` : ""}
+      </div>
+    `;
+
+    const monthDate = new Date(calendarYear, calendarMonth, 1);
+    els.calMonthTitle.textContent = monthDate.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+
+    const firstWeekday = (monthDate.getDay() + 6) % 7; // Monday = 0
+    const daysInMonth = new Date(calendarYear, calendarMonth + 1, 0).getDate();
+    const today = Data.todayIso();
+    const cells = [];
+
+    for (let i = 0; i < firstWeekday; i++) {
+      cells.push(`<div class="cal-cell is-empty" aria-hidden="true"></div>`);
+    }
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const mm = String(calendarMonth + 1).padStart(2, "0");
+      const dd = String(d).padStart(2, "0");
+      const iso = `${calendarYear}-${mm}-${dd}`;
+      const country = state.countryDays[iso] || "";
+      const cls = country === "DK" ? "is-dk" : country === "NO" ? "is-no" : country === "OTHER" ? "is-other" : "";
+      const isToday = iso === today ? "is-today" : "";
+      const codeLabel = country === "DK" ? "DK" : country === "NO" ? "NO" : country === "OTHER" ? "OT" : "";
+      cells.push(`
+        <button type="button" class="cal-cell ${cls} ${isToday}" data-cal-day="${iso}" aria-label="${iso}${country ? ` — ${country}` : ""}">
+          <span class="cal-day-num">${d}</span>
+          ${codeLabel ? `<span class="cal-day-code">${codeLabel}</span>` : ""}
+        </button>
+      `);
+    }
+
+    els.calGrid.innerHTML = cells.join("");
+  }
+
+  function openDayRangeModal() {
+    const mm = String(calendarMonth + 1).padStart(2, "0");
+    els.rangeStart.value = `${calendarYear}-${mm}-01`;
+    els.rangeEnd.value = Data.todayIso().startsWith(`${calendarYear}-${mm}`) ? Data.todayIso() : `${calendarYear}-${mm}-05`;
+    els.dayRangeModalBackdrop.classList.remove("is-hidden");
+    els.dayRangeModalBackdrop.setAttribute("aria-hidden", "false");
+  }
+
+  function closeDayRangeModal() {
+    els.dayRangeModalBackdrop.classList.add("is-hidden");
+    els.dayRangeModalBackdrop.setAttribute("aria-hidden", "true");
+  }
+
+  function exportDaysCsv() {
+    const entries = Object.entries(state.countryDays || {})
+      .filter(([iso]) => iso.startsWith(`${calendarYear}-`))
+      .sort(([a], [b]) => a.localeCompare(b));
+    if (!entries.length) {
+      showToast(`No days logged in ${calendarYear}`);
+      return;
+    }
+    const lines = ["Date,Country Code,Country"];
+    for (const [iso, code] of entries) {
+      const name = Data.COUNTRY_META[code]?.name || code;
+      lines.push(`"${iso}","${code}","${name}"`);
+    }
+    downloadFile(`mindkeep-days-${calendarYear}.csv`, lines.join("\n"), "text/csv;charset=utf-8;");
+    showToast(`Exported mindkeep-days-${calendarYear}.csv`);
+  }
+
+  /* ------------------------------------------------------------------------
      Vault Drawer
      ------------------------------------------------------------------------ */
 
@@ -1517,6 +1731,68 @@
     // Segmented control
     els.tabChat.addEventListener("click", () => switchView("chat"));
     els.tabOverview.addEventListener("click", () => switchView("overview"));
+    els.tabDays.addEventListener("click", () => switchView("days"));
+
+    // Days view interactions
+    els.calPrevBtn.addEventListener("click", () => {
+      calendarMonth -= 1;
+      if (calendarMonth < 0) {
+        calendarMonth = 11;
+        calendarYear -= 1;
+      }
+      renderDays();
+    });
+    els.calNextBtn.addEventListener("click", () => {
+      calendarMonth += 1;
+      if (calendarMonth > 11) {
+        calendarMonth = 0;
+        calendarYear += 1;
+      }
+      renderDays();
+    });
+    els.calGrid.addEventListener("click", (e) => {
+      const cell = e.target.closest("[data-cal-day]");
+      if (!cell) return;
+      const iso = cell.dataset.calDay;
+      if (!state.countryDays || typeof state.countryDays !== "object") state.countryDays = {};
+      const next = cycleCountry(state.countryDays[iso]);
+      if (next) state.countryDays[iso] = next;
+      else delete state.countryDays[iso];
+      persist();
+      renderDays();
+    });
+    els.logRangeBtn.addEventListener("click", openDayRangeModal);
+    els.exportDaysCsvBtn.addEventListener("click", exportDaysCsv);
+    els.closeDayRangeModal.addEventListener("click", closeDayRangeModal);
+    els.cancelDayRangeBtn.addEventListener("click", closeDayRangeModal);
+    els.dayRangeModalBackdrop.addEventListener("click", (e) => {
+      if (e.target === els.dayRangeModalBackdrop) closeDayRangeModal();
+    });
+    els.dayRangeForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const country = els.rangeCountry.value;
+      const days = Data.expandDateRange(els.rangeStart.value, els.rangeEnd.value);
+      if (!days.length) {
+        showToast("Please select valid dates");
+        return;
+      }
+      if (!state.countryDays || typeof state.countryDays !== "object") state.countryDays = {};
+      for (const iso of days) {
+        if (country === "CLEAR") delete state.countryDays[iso];
+        else state.countryDays[iso] = country;
+      }
+      const [yy, mm] = days[0].split("-");
+      calendarYear = Number(yy) || calendarYear;
+      calendarMonth = (Number(mm) || 1) - 1;
+      persist();
+      closeDayRangeModal();
+      renderDays();
+      showToast(
+        country === "CLEAR"
+          ? `Cleared ${days.length} ${days.length === 1 ? "day" : "days"}`
+          : `Logged ${days.length} ${days.length === 1 ? "day" : "days"} in ${Data.COUNTRY_META[country]?.name || country}`
+      );
+    });
 
     // Header actions
     els.profileBtn.addEventListener("click", openProfileModal);
@@ -1674,6 +1950,47 @@
       const personalizeBtn = e.target.closest("[data-open-personalize]");
       if (personalizeBtn) {
         openPersonalizeModal();
+        return;
+      }
+
+      const applyTravelBtn = e.target.closest("[data-apply-travel]");
+      if (applyTravelBtn) {
+        const msg = state.messages.find((m) => m.id === applyTravelBtn.dataset.applyTravel);
+        if (msg && msg.travelSuggestion) {
+          const s = msg.travelSuggestion;
+          const days = Data.expandDateRange(s.startDate, s.endDate);
+          if (!state.countryDays || typeof state.countryDays !== "object") state.countryDays = {};
+          for (const iso of days) state.countryDays[iso] = s.country;
+          s.added = true;
+          const [yy, mm] = (s.startDate || "").split("-");
+          if (yy && mm) {
+            calendarYear = Number(yy) || calendarYear;
+            calendarMonth = (Number(mm) || 1) - 1;
+          }
+          persist();
+          renderChat();
+          if (activeView === "days") renderDays();
+          showToast(
+            `Added ${days.length} ${days.length === 1 ? "day" : "days"} in ${Data.COUNTRY_META[s.country]?.name || s.country}`
+          );
+        }
+        return;
+      }
+
+      const dismissTravelBtn = e.target.closest("[data-dismiss-travel]");
+      if (dismissTravelBtn) {
+        const msg = state.messages.find((m) => m.id === dismissTravelBtn.dataset.dismissTravel);
+        if (msg && msg.travelSuggestion) {
+          msg.travelSuggestion.dismissed = true;
+          persist();
+          renderChat();
+        }
+        return;
+      }
+
+      const gotoDaysBtn = e.target.closest("[data-goto-days]");
+      if (gotoDaysBtn) {
+        switchView("days");
         return;
       }
 
@@ -1945,6 +2262,7 @@
         closeLightbox();
         closeReceiptViewer();
         closePersonalizeModal();
+        closeDayRangeModal();
         closeReceiptModal();
         closeProfileModal();
         if (els.vaultDrawer.classList.contains("is-open")) closeVault();

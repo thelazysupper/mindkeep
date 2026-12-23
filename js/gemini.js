@@ -42,6 +42,18 @@
               taxYear: { type: "string", description: "4-digit tax year (e.g. '2026')." },
               status: { type: "string", enum: ALLOWED_STATUSES },
               note: { type: "string", description: "Short summary of line items, invoice number, VAT/MVA, or business purpose." },
+              suggestedWorkDays: {
+                type: "object",
+                description:
+                  "Include ONLY when the document is a travel/accommodation booking (flight, train, hotel, ferry, conference) with clear date(s) and destination country.",
+                properties: {
+                  country: { type: "string", enum: ["DK", "NO", "OTHER"] },
+                  startDate: { type: "string", description: "Trip start date YYYY-MM-DD." },
+                  endDate: { type: "string", description: "Trip end date YYYY-MM-DD (same as startDate for 1-day travel)." },
+                  label: { type: "string", description: "Short label e.g. 'Work trip to Oslo'." },
+                },
+                required: ["country", "startDate", "endDate", "label"],
+              },
             },
             required: ["merchant", "amount", "currency", "category", "date", "taxYear", "status", "note"],
           },
@@ -127,6 +139,23 @@
     const taxYear = ["2024", "2025", "2026"].includes(rawYear) ? rawYear : context.activeTaxYear;
     const status = ALLOWED_STATUSES.includes(raw?.status) ? raw.status : "review";
 
+    const swd = raw?.suggestedWorkDays;
+    let suggestedWorkDays = null;
+    if (
+      swd &&
+      ["DK", "NO", "OTHER"].includes(String(swd.country || "").toUpperCase()) &&
+      /^\d{4}-\d{2}-\d{2}$/.test(String(swd.startDate || ""))
+    ) {
+      const startDate = String(swd.startDate);
+      const endDate = /^\d{4}-\d{2}-\d{2}$/.test(String(swd.endDate || "")) ? String(swd.endDate) : startDate;
+      suggestedWorkDays = {
+        country: String(swd.country).toUpperCase(),
+        startDate,
+        endDate,
+        label: String(swd.label || "Work travel").trim().slice(0, 60),
+      };
+    }
+
     return {
       merchant: String(raw?.merchant || "Uploaded receipt").trim() || "Uploaded receipt",
       amount: Number.isFinite(amountNum) && amountNum > 0 ? Math.round(amountNum * 100) / 100 : 0,
@@ -137,6 +166,7 @@
       status: Number.isFinite(amountNum) && amountNum > 0 ? status : "review",
       note: String(raw?.note || "").trim(),
       parsedBy: "gemini",
+      suggestedWorkDays,
     };
   }
 
