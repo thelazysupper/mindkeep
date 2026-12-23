@@ -7,6 +7,7 @@
   const Parser = window.MindkeepParser;
   const Gemini = window.MindkeepGemini;
   const Files = window.MindkeepFiles;
+  const DatePicker = window.MindkeepDatePicker;
 
   const state = Data.loadState();
   let activeView = "chat";
@@ -754,6 +755,7 @@
       els.deleteEntryBtn.classList.add("is-hidden");
     }
 
+    if (DatePicker) DatePicker.refresh(els.entryDate);
     renderModalAttachmentPreview();
     els.receiptModalBackdrop.classList.remove("is-hidden");
     els.receiptModalBackdrop.setAttribute("aria-hidden", "false");
@@ -761,6 +763,7 @@
   }
 
   function closeReceiptModal() {
+    if (DatePicker) DatePicker.close();
     els.receiptModalBackdrop.classList.add("is-hidden");
     els.receiptModalBackdrop.setAttribute("aria-hidden", "true");
   }
@@ -1529,11 +1532,30 @@
     const mm = String(calendarMonth + 1).padStart(2, "0");
     els.rangeStart.value = `${calendarYear}-${mm}-01`;
     els.rangeEnd.value = Data.todayIso().startsWith(`${calendarYear}-${mm}`) ? Data.todayIso() : `${calendarYear}-${mm}-05`;
+    if (DatePicker) {
+      DatePicker.refresh(els.rangeStart);
+      DatePicker.refresh(els.rangeEnd);
+    }
+
+    const card = els.dayRangeModalBackdrop.querySelector(".popover-card");
+    if (card && els.logRangeBtn) {
+      const rect = els.logRangeBtn.getBoundingClientRect();
+      const cardW = Math.min(340, window.innerWidth - 24);
+      let left = rect.right - cardW;
+      let top = rect.bottom + 8;
+      if (left < 12) left = 12;
+      if (left + cardW > window.innerWidth - 12) left = window.innerWidth - cardW - 12;
+      if (top + 290 > window.innerHeight - 12) top = Math.max(12, window.innerHeight - 302);
+      card.style.left = `${left}px`;
+      card.style.top = `${top}px`;
+    }
+
     els.dayRangeModalBackdrop.classList.remove("is-hidden");
     els.dayRangeModalBackdrop.setAttribute("aria-hidden", "false");
   }
 
   function closeDayRangeModal() {
+    if (DatePicker) DatePicker.close();
     els.dayRangeModalBackdrop.classList.add("is-hidden");
     els.dayRangeModalBackdrop.setAttribute("aria-hidden", "true");
   }
@@ -2276,6 +2298,7 @@
 
   function init() {
     populateCategorySelect();
+    if (DatePicker) DatePicker.enhanceAll();
     updateHeaderBadges();
     renderChat();
     updateComposerButtonState();

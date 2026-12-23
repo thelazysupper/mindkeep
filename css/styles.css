@@ -3204,3 +3204,262 @@ img {
     min-height: 58px;
   }
 }
+
+/* ==========================================================================
+   Popover Modes (replaces heavy blurred modals where possible)
+   ========================================================================== */
+
+.modal-backdrop.is-popover-mode {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding: 0;
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+.modal-backdrop.is-popover-light {
+  background: rgba(20, 20, 18, 0.08);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.popover-card {
+  box-shadow: var(--shadow-menu);
+  border: 1px solid var(--border-default);
+}
+
+.modal-backdrop.is-popover-topleft .popover-card {
+  position: fixed;
+  top: calc(var(--header-h) + var(--safe-top));
+  left: 16px;
+  width: min(calc(100vw - 32px), 350px);
+  max-height: calc(100dvh - var(--header-h) - 24px);
+  border-radius: 22px;
+  padding: 16px 16px 14px;
+  transform-origin: top left;
+  animation: popoverIn 180ms var(--ease-out);
+}
+
+.modal-backdrop.is-popover-anchored .popover-card {
+  position: fixed;
+  width: min(calc(100vw - 24px), 340px);
+  max-height: calc(100dvh - 32px);
+  border-radius: 22px;
+  padding: 16px;
+  transform-origin: top right;
+  animation: popoverIn 180ms var(--ease-out);
+}
+
+@keyframes popoverIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (min-width: 768px) {
+  .modal-backdrop.is-popover-topleft .popover-card {
+    left: 28px;
+    top: calc(var(--header-h) + 6px);
+  }
+}
+
+/* ==========================================================================
+   Custom Mindkeep Date Picker Popover (native to UI)
+   ========================================================================== */
+
+.dp-trigger {
+  width: 100%;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-canvas);
+  border-radius: 12px;
+  padding: 0 11px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text-primary);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  transition: border-color var(--t-fast), background var(--t-fast), box-shadow var(--t-fast);
+}
+
+.dp-trigger:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-surface);
+}
+
+.dp-trigger.is-open,
+.dp-trigger:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--bg-surface);
+  box-shadow: 0 0 0 3px rgba(29, 125, 142, 0.12);
+}
+
+.dp-trigger.is-empty .dp-trigger-label {
+  color: var(--text-placeholder);
+}
+
+.dp-trigger-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dp-trigger-icon {
+  width: 15px;
+  height: 15px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.dp-popover {
+  position: fixed;
+  z-index: 200;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: 20px;
+  box-shadow: var(--shadow-menu);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: popoverIn 150ms var(--ease-out);
+  font-family: var(--font-sans);
+}
+
+.dp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+}
+
+.dp-title {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+
+.dp-nav {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background var(--t-fast), color var(--t-fast);
+}
+
+.dp-nav svg {
+  width: 14px;
+  height: 14px;
+}
+
+.dp-nav:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.dp-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 2px 0;
+}
+
+.dp-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+
+.dp-cell {
+  height: 32px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background var(--t-fast), color var(--t-fast);
+}
+
+button.dp-cell:hover {
+  background: var(--bg-subtle);
+}
+
+.dp-cell.is-muted {
+  color: var(--text-placeholder);
+  font-weight: 400;
+}
+
+.dp-cell.is-in-range {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border-radius: 8px;
+}
+
+.dp-cell.is-today:not(.is-selected) {
+  box-shadow: inset 0 0 0 1.25px var(--border-strong);
+  font-weight: 650;
+}
+
+.dp-cell.is-selected {
+  background: var(--accent);
+  color: #ffffff;
+  font-weight: 650;
+}
+
+button.dp-cell.is-selected:hover {
+  background: var(--accent-hover);
+}
+
+.dp-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.dp-foot-btn {
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--text-secondary);
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  transition: background var(--t-fast), color var(--t-fast);
+}
+
+.dp-foot-btn:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.dp-foot-btn.is-accent {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.dp-foot-btn.is-accent:hover {
+  background: var(--accent-soft);
+}
