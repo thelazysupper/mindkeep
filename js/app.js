@@ -5,6 +5,7 @@
 (function () {
   const Data = window.MindkeepData;
   const Parser = window.MindkeepParser;
+  const Gemini = window.MindkeepGemini;
 
   const state = Data.loadState();
   let activeView = "chat";
