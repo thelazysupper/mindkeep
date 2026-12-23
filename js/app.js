@@ -1029,6 +1029,7 @@
             today: Data.todayIso(),
             summaryText: Gemini.buildVaultSummaryText(state.receipts, Data),
             taxRule: state.taxProfile?.savedRuleText || "",
+            daysSummary: Gemini.buildDaysSummaryText(state.countryDays, state.activeTaxYear),
           },
         });
 
@@ -1333,85 +1334,128 @@
   }
 
   function renderTaxGuidance() {
-    if (!els.taxGuidanceSection) return;
-    const defaultPlan = Gemini
-      ? Gemini.buildLocalTaxPlan("Denmark and Norway cross-border personal tax")
-      : { dkReportItems: [], noReportItems: [] };
-    const profile = state.taxProfile;
-    const dkItems = profile?.dkReportItems?.length ? profile.dkReportItems : defaultPlan.dkReportItems;
-    const noItems = profile?.noReportItems?.length ? profile.noReportItems : defaultPlan.noReportItems;
+    if (!els.taxGuidanceSection || !Gemini) return;
+    const computed = Gemini.buildLocalTaxReport({
+      receipts: state.receipts,
+      countryDays: state.countryDays,
+      activeTaxYear: state.activeTaxYear,
+      taxProfile: state.taxProfile,
+      dataHelper: Data,
+    });
+    const report =
+      state.taxReportSummary && state.taxReportSummary.taxYear === state.activeTaxYear
+        ? state.taxReportSummary
+        : computed;
 
-    const topCard = profile
-      ? `
-        <div class="guidance-top-card">
-          <div class="guidance-top-copy">
-            <span class="guidance-eyebrow">${Data.iconSvg("sparkles", "ui-icon-xs")} Personalized Tax Rule</span>
-            <h3 class="guidance-rule-title">${escapeHtml(profile.ruleSummary)}</h3>
-            <p class="guidance-rule-desc">${escapeHtml(profile.reply)}</p>
-          </div>
-          <button type="button" class="soft-pill-btn" data-open-personalize="1">
-            ${Data.iconSvg("sliders-horizontal", "ui-icon-xs")}
-            <span>Edit rule</span>
-          </button>
-        </div>
-      `
-      : `
-        <div class="guidance-top-card">
-          <div class="guidance-top-copy">
-            <span class="guidance-eyebrow">${Data.iconSvg("sliders-horizontal", "ui-icon-xs")} Tax Rule</span>
-            <h3 class="guidance-rule-title">Personalize your tax report guide</h3>
-            <p class="guidance-rule-desc">Tell Mindkeep where you live and work (for example: 70% Denmark, 30% Norway with a Norwegian employer) to tailor what to claim on skat.dk and skatteetaten.no.</p>
-          </div>
-          <button type="button" class="btn-primary" data-open-personalize="1">Personalize</button>
-        </div>
-      `;
-
-    const renderItems = (items) =>
-      items
-        .map(
-          (it) => `
-          <div class="authority-item">
-            <div class="authority-item-top">
-              <span class="authority-item-title">${escapeHtml(it.title)}</span>
-              <span class="authority-item-where">${escapeHtml(it.where)}</span>
+    const hasKey = Boolean((state.geminiApiKey || "").trim());
+    const renderEntryRows = (entries, emptyText) => {
+      if (!entries || !entries.length) {
+        return `<p class="report-empty">${escapeHtml(emptyText)}</p>`;
+      }
+      return entries
+        .map((e) => {
+          const copyText = `${e.field} · ${e.label}: ${e.value}`;
+          return `
+            <div class="report-line">
+              <div class="report-line-copy">
+                <span class="report-line-label">${escapeHtml(e.label)}</span>
+                <span class="report-line-field">${escapeHtml(e.field)}</span>
+              </div>
+              <div class="report-line-right">
+                <span class="report-line-value">${escapeHtml(e.value)}</span>
+                <button type="button" class="report-copy-btn" data-copy-report="${escapeHtml(copyText)}" aria-label="Copy ${escapeHtml(e.label)}" title="Copy">
+                  ${Data.iconSvg("copy", "ui-icon-xs")}
+                </button>
+              </div>
             </div>
-            <div class="authority-item-detail">${escapeHtml(it.detail)}</div>
-          </div>`
-        )
+          `;
+        })
         .join("");
+    };
 
     els.taxGuidanceSection.innerHTML = `
-      ${topCard}
+      <div class="report-header-row">
+        <div class="report-header-left">
+          <h3 class="report-section-title">Tax report (${escapeHtml(state.activeTaxYear)})</h3>
+          <span class="report-headline-pill">${escapeHtml(report.headline)}</span>
+        </div>
+        <div class="report-header-actions">
+          ${
+            hasKey
+              ? `<button type="button" class="soft-pill-btn viewer-pill-btn" data-refresh-report="1">
+                  ${Data.iconSvg("refresh-cw", "ui-icon-xs")}
+                  <span>${report.source === "gemini" ? "Updated" : "Refresh"}</span>
+                </button>`
+              : ""
+          }
+          <button type="button" class="soft-pill-btn viewer-pill-btn" data-open-personalize="1">
+            ${Data.iconSvg("sliders-horizontal", "ui-icon-xs")}
+            <span>${state.taxProfile ? "Rule" : "Personalize"}</span>
+          </button>
+        </div>
+      </div>
+
       <div class="guidance-grid">
         <div class="authority-card">
           <div class="authority-head">
             <div class="authority-brand">
-              <span class="cur-badge" data-cur="DKK">DKK</span>
-              <h3 class="authority-title">Denmark · skat.dk</h3>
+              <span class="cur-badge" data-cur="DKK">DK</span>
+              <h4 class="authority-title">skat.dk</h4>
             </div>
             <a class="authority-link" href="https://skat.dk/en-us/individuals/cross-border-tax-matters" target="_blank" rel="noopener noreferrer">
-              <span>skat.dk</span>
+              <span>TastSelv</span>
               ${Data.iconSvg("external-link", "ui-icon-xs")}
             </a>
           </div>
-          <div class="authority-list">${renderItems(dkItems)}</div>
+          <div class="report-lines-list">
+            ${renderEntryRows(report.dkEntries, "No DKK receipts or DK days logged yet.")}
+          </div>
         </div>
+
         <div class="authority-card">
           <div class="authority-head">
             <div class="authority-brand">
-              <span class="cur-badge" data-cur="NOK">NOK</span>
-              <h3 class="authority-title">Norway · skatteetaten.no</h3>
+              <span class="cur-badge" data-cur="NOK">NO</span>
+              <h4 class="authority-title">skatteetaten.no</h4>
             </div>
             <a class="authority-link" href="https://www.skatteetaten.no/en/person/taxes/" target="_blank" rel="noopener noreferrer">
-              <span>skatteetaten.no</span>
+              <span>Skattemeldingen</span>
               ${Data.iconSvg("external-link", "ui-icon-xs")}
             </a>
           </div>
-          <div class="authority-list">${renderItems(noItems)}</div>
+          <div class="report-lines-list">
+            ${renderEntryRows(report.noEntries, "No NOK receipts or NO days logged yet.")}
+          </div>
         </div>
       </div>
-      <p class="guidance-disclaimer">Reference guidance only — always verify final boxes, rates, and treaty allocation on skat.dk and skatteetaten.no before filing.</p>
+      ${report.otherCurrencyNote ? `<p class="report-other-note">${escapeHtml(report.otherCurrencyNote)}</p>` : ""}
     `;
+  }
+
+  async function refreshTaxReportWithGemini() {
+    const apiKey = (state.geminiApiKey || "").trim();
+    if (!apiKey || !Gemini) {
+      showToast("Add your Gemini key in Settings first");
+      return;
+    }
+    showToast("Updating tax report with Gemini…");
+    try {
+      const summary = await Gemini.generateTaxReport({
+        apiKey,
+        model: state.geminiModel || Gemini.DEFAULT_MODEL,
+        receipts: state.receipts,
+        countryDays: state.countryDays,
+        activeTaxYear: state.activeTaxYear,
+        taxProfile: state.taxProfile,
+        dataHelper: Data,
+      });
+      state.taxReportSummary = { ...summary, taxYear: state.activeTaxYear };
+      persist();
+      renderTaxGuidance();
+      showToast("Tax report updated");
+    } catch (err) {
+      showToast(`Couldn't refresh (${err.message})`);
+    }
   }
 
   /* ------------------------------------------------------------------------
@@ -1972,6 +2016,26 @@
       const personalizeBtn = e.target.closest("[data-open-personalize]");
       if (personalizeBtn) {
         openPersonalizeModal();
+        return;
+      }
+
+      const refreshReportBtn = e.target.closest("[data-refresh-report]");
+      if (refreshReportBtn) {
+        refreshTaxReportWithGemini();
+        return;
+      }
+
+      const copyReportBtn = e.target.closest("[data-copy-report]");
+      if (copyReportBtn) {
+        const text = copyReportBtn.dataset.copyReport || "";
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(
+            () => showToast("Copied to clipboard"),
+            () => showToast(text)
+          );
+        } else {
+          showToast(text);
+        }
         return;
       }
 

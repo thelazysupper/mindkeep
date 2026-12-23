@@ -63,11 +63,22 @@
     };
   }
 
+  // Background tax law memory sent to Gemini on every call (never shown as static rule walls)
+  const NORDIC_TAX_LAW_MEMORY = [
+    "Official Nordic tax law memory (remember silently; apply when classifying receipts and building short copy-ready tax report entries):",
+    "- Denmark (skat.dk, Form 04.012 / TastSelv, 2026): Foreign trade union dues cap DKK 7,000 (Danish union dues in Box 50). Travel deduction (food & accommodation, unreimbursed) cap DKK 34,400 (per-day accommodation rate DKK 268). Approved charity donations cap DKK 20,000 (~26% tax value; requires CPR). Home-to-work transport (kørselsfradrag) deductible if unreimbursed. Form A1 required for non-Danish mandatory social security contributions. Non-Danish income reported in DKK on Form 04.012; double-tax relief depends on actual days worked in each country.",
+    "- Norway (skatteetaten.no, Skattemeldingen): Union dues (fagforeningsfradrag, NOK 8,250 for 2025; verify updated 2026 cap). Charity donations (gavefradrag) min NOK 500/yr to approved orgs (approved EEA orgs entered manually). Commuter/pendler deductions require overnight stays & unreimbursed costs; daily commute (reisefradrag) uses shortest distance. Home office, tools, and day-trip meals usually fall under standard minstefradrag (only claim actual costs if eligible and exceeding standard). Never claim employer-reimbursed expenses.",
+    "- Always keep currencies strictly separated (NOK / DKK / EUR / SEK / USD / GBP). Never sum different currencies together.",
+  ].join("\n");
+
   function buildSystemInstruction(context) {
-    const { categories, activeTaxYear, defaultCurrency, today, summaryText, taxRule } = context;
+    const { categories, activeTaxYear, defaultCurrency, today, summaryText, taxRule, daysSummary } = context;
     const catList = categories.map((c) => `- ${c.id}: ${c.name}`).join("\n");
     const ruleBlock = taxRule
-      ? ["", "User's personal tax rule (follow this carefully when classifying deductibility and writing notes):", taxRule, ""].join("\n")
+      ? ["", "User's personal tax setup (remember and apply on every receipt):", taxRule, ""].join("\n")
+      : "";
+    const daysBlock = daysSummary
+      ? ["", `Logged workdays in ${activeTaxYear}: ${daysSummary}`, ""].join("\n")
       : "";
     return [
       "You are Mindkeep, a calm, concise personal tax documentation assistant.",
@@ -76,7 +87,10 @@
       `Today's date: ${today}`,
       `Active tax year: ${activeTaxYear}`,
       `Default currency (only when document/text has no currency): ${defaultCurrency}`,
+      "",
+      NORDIC_TAX_LAW_MEMORY,
       ruleBlock,
+      daysBlock,
       "Rules:",
       "- Extract the FINAL TOTAL paid (including VAT/MVA if shown). Look closely at Norwegian (kr / NOK / MVA), Danish (kr / DKK / moms), Swedish (SEK), EUR (€), USD ($), and GBP (£) receipts.",
       "- NEVER combine or convert different currencies together (e.g. always report NOK, DKK, and EUR separately).",
@@ -436,12 +450,225 @@
     };
   }
 
+  function buildDaysSummaryText(countryDays, activeTaxYear) {
+    const prefix = `${activeTaxYear}-`;
+    let dk = 0;
+    let no = 0;
+    let other = 0;
+    for (const [iso, code] of Object.entries(countryDays || {})) {
+      if (!iso.startsWith(prefix)) continue;
+      if (code === "DK") dk++;
+      else if (code === "NO") no++;
+      else if (code === "OTHER") other++;
+    }
+    const total = dk + no + other;
+    if (!total) return "No country days logged yet.";
+    const dkPct = Math.round((dk / total) * 100);
+    const noPct = Math.round((no / total) * 100);
+    const otherPct = Math.max(0, 100 - dkPct - noPct);
+    return `${total} total (${dk} DK / ${dkPct}%, ${no} NO / ${noPct}%${other ? `, ${other} Other / ${otherPct}%` : ""})`;
+  }
+
+  /**
+   * Generates short, concrete, copy-ready lines for what to write in
+   * skat.dk and skatteetaten.no based ONLY on actual logged receipts & days.
+   */
+  function buildLocalTaxReport({ receipts, countryDays, activeTaxYear, taxProfile, dataHelper }) {
+    const yearReceipts = (receipts || []).filter((r) => r.taxYear === activeTaxYear && r.status === "deductible");
+    const sumBy = (currency, categories) =>
+      yearReceipts
+        .filter((r) => r.currency === currency && categories.includes(r.category))
+        .reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
+
+    const prefix = `${activeTaxYear}-`;
+    let dkDays = 0;
+    let noDays = 0;
+    let otherDays = 0;
+    for (const [iso, code] of Object.entries(countryDays || {})) {
+      if (!iso.startsWith(prefix)) continue;
+      if (code === "DK") dkDays++;
+      else if (code === "NO") noDays++;
+      else if (code === "OTHER") otherDays++;
+    }
+    const totalDays = dkDays + noDays + otherDays;
+    const dkPct = totalDays ? Math.round((dkDays / totalDays) * 100) : 0;
+    const noPct = totalDays ? Math.round((noDays / totalDays) * 100) : 0;
+
+    const dkEntries = [];
+    const noEntries = [];
+
+    if (totalDays > 0) {
+      dkEntries.push({
+        label: "Workdays split",
+        field: "Form 04.012",
+        value: `${dkDays} days DK (${dkPct}%) / ${noDays} days NO (${noPct}%)`,
+      });
+      noEntries.push({
+        label: "Days in Norway",
+        field: "Skattemeldingen",
+        value: `${noDays} days (${noPct}% of ${totalDays} logged)`,
+      });
+    }
+
+    // Denmark (DKK actual receipts)
+    const dkkUnion = sumBy("DKK", ["union"]);
+    if (dkkUnion > 0) {
+      const capped = Math.min(dkkUnion, 7000);
+      dkEntries.push({
+        label: "Union dues",
+        field: "Box 50 / 04.012",
+        value: dataHelper.formatMoney(capped, "DKK"),
+      });
+    }
+    const dkkTravel = sumBy("DKK", ["travel", "commute"]);
+    if (dkkTravel > 0) {
+      const capped = Math.min(dkkTravel, 34400);
+      dkEntries.push({
+        label: "Work travel",
+        field: "Travel deduction",
+        value: dataHelper.formatMoney(capped, "DKK"),
+      });
+    }
+    const dkkCharity = sumBy("DKK", ["charity"]);
+    if (dkkCharity > 0) {
+      const capped = Math.min(dkkCharity, 20000);
+      dkEntries.push({
+        label: "Donations",
+        field: "Approved charity",
+        value: dataHelper.formatMoney(capped, "DKK"),
+      });
+    }
+    const dkkWorkOther = sumBy("DKK", ["education", "software", "equipment", "home-office"]);
+    if (dkkWorkOther > 0) {
+      dkEntries.push({
+        label: "Work expenses (review)",
+        field: "Documentation",
+        value: dataHelper.formatMoney(dkkWorkOther, "DKK"),
+      });
+    }
+
+    // Norway (NOK actual receipts)
+    const nokUnion = sumBy("NOK", ["union"]);
+    if (nokUnion > 0) {
+      noEntries.push({
+        label: "Fagforeningsfradrag",
+        field: "Skattemeldingen",
+        value: dataHelper.formatMoney(Math.min(nokUnion, 8250), "NOK"),
+      });
+    }
+    const nokTravel = sumBy("NOK", ["travel", "commute"]);
+    if (nokTravel > 0) {
+      noEntries.push({
+        label: "Reisefradrag / Pendler",
+        field: "Skattemeldingen",
+        value: dataHelper.formatMoney(nokTravel, "NOK"),
+      });
+    }
+    const nokCharity = sumBy("NOK", ["charity"]);
+    if (nokCharity >= 500) {
+      noEntries.push({
+        label: "Gavefradrag",
+        field: "Approved orgs",
+        value: dataHelper.formatMoney(Math.min(nokCharity, 25000), "NOK"),
+      });
+    }
+    const nokMinste = sumBy("NOK", ["home-office", "equipment", "software", "education"]);
+    if (nokMinste > 0) {
+      noEntries.push({
+        label: "Keep vs minstefradrag",
+        field: "Actual costs",
+        value: dataHelper.formatMoney(nokMinste, "NOK"),
+      });
+    }
+
+    // Separate EUR note if present (never converted!)
+    const eurTotal = sumBy("EUR", ["home-office", "equipment", "software", "education", "travel", "commute", "union", "charity", "health", "other"]);
+    const otherCurrencyNote =
+      eurTotal > 0 ? `Also tracked: ${dataHelper.formatMoney(eurTotal, "EUR")} deductible (keep separate from NOK/DKK).` : "";
+
+    return {
+      headline: taxProfile?.ruleSummary || (totalDays ? `${dkPct}% DK · ${noPct}% NO` : `${activeTaxYear} report`),
+      dkEntries,
+      noEntries,
+      otherCurrencyNote,
+      updatedAt: Date.now(),
+      source: "local",
+    };
+  }
+
+  function buildTaxReportSchema() {
+    const entrySchema = {
+      type: "object",
+      properties: {
+        label: { type: "string", description: "Short entry name (2-4 words)." },
+        field: { type: "string", description: "Short official box/form name (e.g. 'Form 04.012', 'Box 50', 'Skattemeldingen')." },
+        value: { type: "string", description: "Exact copy-ready value using the user's real receipts/days in original currency." },
+      },
+      required: ["label", "field", "value"],
+    };
+    return {
+      type: "object",
+      properties: {
+        headline: { type: "string", description: "Short 3-6 word summary line (e.g. '71% DK · 29% NO (2026)')." },
+        dkEntries: { type: "array", items: entrySchema, description: "Short copy-ready entries for skat.dk based ONLY on actual logged receipts/days." },
+        noEntries: { type: "array", items: entrySchema, description: "Short copy-ready entries for skatteetaten.no based ONLY on actual logged receipts/days." },
+        otherCurrencyNote: { type: "string", description: "Short one-line note if EUR/SEK/USD/GBP deductible receipts exist. Empty string if none." },
+      },
+      required: ["headline", "dkEntries", "noEntries", "otherCurrencyNote"],
+    };
+  }
+
+  async function generateTaxReport({ apiKey, model, receipts, countryDays, activeTaxYear, taxProfile, dataHelper }) {
+    if (!apiKey || !apiKey.trim()) {
+      return buildLocalTaxReport({ receipts, countryDays, activeTaxYear, taxProfile, dataHelper });
+    }
+    const chosenModel = ALLOWED_MODELS.includes(model) ? model : DEFAULT_MODEL;
+    const summaryText = buildVaultSummaryText((receipts || []).filter((r) => r.taxYear === activeTaxYear), dataHelper);
+    const daysSummary = buildDaysSummaryText(countryDays, activeTaxYear);
+
+    const systemInstruction = [
+      NORDIC_TAX_LAW_MEMORY,
+      "",
+      "Task: Output ultra-short, concrete, copy-ready lines telling the user EXACTLY what they can write in their skat.dk and skatteetaten.no tax reports based ONLY on their actual logged receipts and actual logged workdays below.",
+      "Do NOT write generic rules, paragraphs, or textbook advice. Only output items supported by their actual data, using exact amounts in their original currency (never combine NOK and DKK). Apply the known statutory caps silently.",
+      "",
+      `Active tax year: ${activeTaxYear}`,
+      taxProfile?.savedRuleText ? `User's tax setup: ${taxProfile.savedRuleText}` : "",
+      `Logged workdays: ${daysSummary}`,
+      "Actual receipts (divided by currency):",
+      summaryText,
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    const { data } = await callWithFallback({
+      apiKey,
+      chosenModel,
+      systemInstruction,
+      input: [{ type: "text", text: `Generate short copy-ready skat.dk and skatteetaten.no report entries for ${activeTaxYear}.` }],
+      schema: buildTaxReportSchema(),
+    });
+
+    const parsed = parseJsonSafely(extractOutputText(data));
+    return {
+      headline: String(parsed.headline || `${activeTaxYear} report`).trim(),
+      dkEntries: Array.isArray(parsed.dkEntries) ? parsed.dkEntries.slice(0, 6) : [],
+      noEntries: Array.isArray(parsed.noEntries) ? parsed.noEntries.slice(0, 6) : [],
+      otherCurrencyNote: String(parsed.otherCurrencyNote || "").trim(),
+      updatedAt: Date.now(),
+      source: "gemini",
+    };
+  }
+
   global.MindkeepGemini = {
     DEFAULT_MODEL,
     ALLOWED_MODELS,
     buildVaultSummaryText,
+    buildDaysSummaryText,
     buildLocalTaxPlan,
+    buildLocalTaxReport,
     analyze,
     personalize,
+    generateTaxReport,
   };
 })(window);
