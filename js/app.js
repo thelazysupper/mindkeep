@@ -92,6 +92,10 @@
     closeProfileModal: $("closeProfileModal"),
     profileNameInput: $("profileNameInput"),
     defaultCurrencySelect: $("defaultCurrencySelect"),
+    geminiStatusPill: $("geminiStatusPill"),
+    geminiApiKeyInput: $("geminiApiKeyInput"),
+    geminiModelSelect: $("geminiModelSelect"),
+    clearGeminiKeyBtn: $("clearGeminiKeyBtn"),
     exportJsonBtn: $("exportJsonBtn"),
     clearChatBtn: $("clearChatBtn"),
     resetSampleBtn: $("resetSampleBtn"),
@@ -171,12 +175,28 @@
     return new Promise((resolve) => {
       const isImage = file.type.startsWith("image/");
       if (!isImage) {
-        resolve({
-          id: Data.createId("att"),
-          name: file.name || "document.pdf",
-          type: file.type || "application/pdf",
-          dataUrl: null,
-        });
+        const pdfReader = new FileReader();
+        pdfReader.onload = () => {
+          const result = typeof pdfReader.result === "string" ? pdfReader.result : "";
+          const base64 = result.includes(",") ? result.split(",")[1] : "";
+          resolve({
+            id: Data.createId("att"),
+            name: file.name || "document.pdf",
+            type: file.type || "application/pdf",
+            dataUrl: null,
+            rawBase64: base64 || null,
+          });
+        };
+        pdfReader.onerror = () => {
+          resolve({
+            id: Data.createId("att"),
+            name: file.name || "document.pdf",
+            type: file.type || "application/pdf",
+            dataUrl: null,
+            rawBase64: null,
+          });
+        };
+        pdfReader.readAsDataURL(file);
         return;
       }
 
@@ -331,10 +351,19 @@
     els.lightboxImg.src = "";
   }
 
+  function updateGeminiStatusPill() {
+    const hasKey = Boolean((state.geminiApiKey || "").trim());
+    els.geminiStatusPill.textContent = hasKey ? "Connected" : "Not set";
+    els.geminiStatusPill.classList.toggle("is-connected", hasKey);
+  }
+
   function openProfileModal() {
     closeAllMenus();
     els.profileNameInput.value = state.profileName || "Alex";
     els.defaultCurrencySelect.value = state.defaultCurrency || "NOK";
+    els.geminiApiKeyInput.value = state.geminiApiKey || "";
+    els.geminiModelSelect.value = state.geminiModel || Gemini.DEFAULT_MODEL;
+    updateGeminiStatusPill();
     els.profileModalBackdrop.classList.remove("is-hidden");
     els.profileModalBackdrop.setAttribute("aria-hidden", "false");
   }
@@ -475,6 +504,7 @@
             data-toggle-status="${escapeHtml(receipt.id)}"
             title="Tap to change tax status"
           >${statusLabel(receipt.status)}</button>
+          ${receipt.parsedBy === "gemini" ? `<span class="ai-badge">${Data.iconSvg("sparkles", "ui-icon-xs")} Read by Gemini</span>` : ""}
         </div>
         <div class="receipt-card-actions">
           <div class="card-action-group">
@@ -554,6 +584,18 @@
           `;
         }
 
+        // Transient thinking / file reading indicator
+        if (msg.thinking) {
+          return `
+            <div class="msg-row is-assistant">
+              <div class="msg-thinking">
+                <span class="thinking-dot" aria-hidden="true"></span>
+                <span>${escapeHtml(msg.text || "Reading with Gemini…")}</span>
+              </div>
+            </div>
+          `;
+        }
+
         // Assistant message
         let extra = "";
         if (msg.receiptId) {
@@ -577,7 +619,7 @@
       .join("");
   }
 
-  function handleSend() {
+  async function handleSend() {
     const text = els.chatInput.value.trim();
     const attachments = pendingAttachments.slice();
     if (!text && !attachments.length) {
@@ -601,7 +643,89 @@
     autoResizeTextarea();
     updateComposerButtonState();
 
-    // If multiple attachments uploaded at once, create a receipt for each
+    // If Gemini API key is configured, read files & messages with Gemini automatically
+    const apiKey = (state.geminiApiKey || "").trim();
+    if (apiKey && Gemini) {
+      const thinkingId = Data.createId("msg_think");
+      state.messages.push({
+        id: thinkingId,
+        role: "assistant",
+        thinking: true,
+        text: attachments.length
+          ? `Reading ${attachments.length === 1 ? attachments[0].name : `${attachments.length} files`} with Gemini…`
+          : "Thinking with Gemini…",
+        createdAt: Date.now(),
+      });
+      renderChat();
+      scrollChatToBottom();
+
+      try {
+        const result = await Gemini.analyze({
+          apiKey,
+          model: state.geminiModel || Gemini.DEFAULT_MODEL,
+          text,
+          attachments,
+          context: {
+            categories: Data.CATEGORIES,
+            activeTaxYear: state.activeTaxYear,
+            defaultCurrency: state.defaultCurrency,
+            today: Data.todayIso(),
+            summaryText: Gemini.buildVaultSummaryText(state.receipts, Data),
+          },
+        });
+
+        // Remove transient thinking bubble
+        state.messages = state.messages.filter((m) => m.id !== thinkingId);
+
+        if (result.intent === "receipt" && result.receipts.length > 0) {
+          result.receipts.forEach((extracted, idx) => {
+            const linkedAtt = attachments[idx] || (attachments.length === 1 ? attachments[0] : null);
+            const receipt = {
+              id: Data.createId("rcp"),
+              ...extracted,
+              attachment: linkedAtt ? { name: linkedAtt.name, type: linkedAtt.type, dataUrl: linkedAtt.dataUrl } : null,
+              createdAt: Date.now() + idx,
+            };
+            state.receipts.unshift(receipt);
+            state.messages.push({
+              id: Data.createId("msg"),
+              role: "assistant",
+              text: idx === 0 ? escapeHtml(result.reply) : "",
+              receiptId: receipt.id,
+              createdAt: Date.now() + idx + 1,
+            });
+          });
+          showToast(
+            result.receipts.length === 1
+              ? `Gemini saved ${Data.formatMoney(result.receipts[0].amount, result.receipts[0].currency)}`
+              : `Gemini saved ${result.receipts.length} receipts`
+          );
+        } else {
+          state.messages.push({
+            id: Data.createId("msg"),
+            role: "assistant",
+            text: escapeHtml(result.reply),
+            createdAt: Date.now(),
+          });
+        }
+
+        persist();
+        renderChat();
+        scrollChatToBottom();
+        if (activeView === "overview") renderOverview();
+        return;
+      } catch (err) {
+        state.messages = state.messages.filter((m) => m.id !== thinkingId);
+        state.messages.push({
+          id: Data.createId("msg"),
+          role: "assistant",
+          text: `Gemini couldn't read that (${escapeHtml(err.message)}). Falling back to local parsing.`,
+          createdAt: Date.now(),
+        });
+      }
+    }
+
+    // Local parser fallback when no Gemini key is set or API call fails
     if (attachments.length > 0) {
       attachments.forEach((att, idx) => {
         const parsed = Parser.parseMessage(idx === 0 ? text : "", att, state.defaultCurrency, state.activeTaxYear);
@@ -955,9 +1079,11 @@
   }
 
   function exportJson() {
+    const safeBackup = { ...state };
+    delete safeBackup.geminiApiKey;
     downloadFile(
       `mindkeep-backup-${Data.todayIso()}.json`,
-      JSON.stringify(state, null, 2),
+      JSON.stringify(safeBackup, null, 2),
       "application/json"
     );
     showToast("Downloaded JSON backup");
@@ -1321,6 +1447,23 @@
       state.defaultCurrency = els.defaultCurrencySelect.value;
       persist();
       showToast(`Default currency set to ${state.defaultCurrency}`);
+    });
+    els.geminiApiKeyInput.addEventListener("input", () => {
+      state.geminiApiKey = els.geminiApiKeyInput.value.trim();
+      updateGeminiStatusPill();
+      persist();
+    });
+    els.geminiModelSelect.addEventListener("change", () => {
+      state.geminiModel = els.geminiModelSelect.value;
+      persist();
+      showToast(`Gemini model set to ${state.geminiModel}`);
+    });
+    els.clearGeminiKeyBtn.addEventListener("click", () => {
+      state.geminiApiKey = "";
+      els.geminiApiKeyInput.value = "";
+      updateGeminiStatusPill();
+      persist();
+      showToast("Gemini API key cleared");
     });
     els.exportJsonBtn.addEventListener("click", exportJson);
     els.clearChatBtn.addEventListener("click", () => {
