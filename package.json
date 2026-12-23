@@ -1,0 +1,10 @@
+{
+  "name": "mindkeep",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Personal tax receipt and document collector with Chat, Gemini reading, and divided-currency Overview.",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js"
+  }
+}
