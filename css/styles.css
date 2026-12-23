@@ -2351,3 +2351,481 @@ img {
     max-width: 480px;
   }
 }
+
+/* ==========================================================================
+   Tax Filing Guidance (skat.dk & skatteetaten.no) on Overview
+   ========================================================================== */
+
+.tax-guidance-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.guidance-top-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 22px;
+  box-shadow: var(--shadow-card);
+  padding: 16px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.guidance-top-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.guidance-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent-text);
+}
+
+.guidance-rule-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--text-primary);
+}
+
+.guidance-rule-desc {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.guidance-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+.authority-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 22px;
+  box-shadow: var(--shadow-card);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.authority-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.authority-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.authority-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--text-primary);
+}
+
+.authority-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.authority-link:hover {
+  color: var(--accent-hover);
+  text-decoration: underline;
+}
+
+.authority-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.authority-item {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.authority-item-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.authority-item-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.authority-item-where {
+  font-size: 11.5px;
+  font-weight: 550;
+  color: var(--text-muted);
+}
+
+.authority-item-detail {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.guidance-disclaimer {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+/* ==========================================================================
+   Personalize Button in Settings
+   ========================================================================== */
+
+.personalize-entry-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  border: 1px solid rgba(29, 125, 142, 0.18);
+  color: var(--accent-text);
+  text-align: left;
+  transition: background var(--t-fast), transform var(--t-fast);
+}
+
+.personalize-entry-btn:hover {
+  background: #daecef;
+  transform: translateY(-1px);
+}
+
+.personalize-entry-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.personalize-entry-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--bg-surface);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 1px 4px rgba(20, 20, 18, 0.06);
+}
+
+.personalize-entry-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.personalize-entry-copy strong {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--text-primary);
+}
+
+.personalize-entry-copy span {
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ==========================================================================
+   Actual Receipt Viewer Modal
+   ========================================================================== */
+
+.modal-card-viewer {
+  max-width: 720px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.viewer-head-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.viewer-sub {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.viewer-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.viewer-pill-btn {
+  height: 34px;
+  padding: 0 11px;
+  font-size: 12.5px;
+}
+
+.viewer-body {
+  min-height: 220px;
+  max-height: 62vh;
+  overflow: auto;
+  border-radius: 16px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+}
+
+.viewer-pdf-frame {
+  width: 100%;
+  height: 58vh;
+  min-height: 360px;
+  border: none;
+  background: #ffffff;
+}
+
+.viewer-img {
+  max-width: 100%;
+  max-height: 58vh;
+  margin: 0 auto;
+  object-fit: contain;
+  border-radius: 12px;
+}
+
+.viewer-digital-sheet {
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.vds-amount-block {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 14px;
+  border-bottom: 1px dashed var(--border-default);
+}
+
+.vds-label {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.vds-amount {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.vds-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.vds-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.vds-val {
+  font-size: 13.5px;
+  font-weight: 550;
+  color: var(--text-primary);
+}
+
+.vds-note-box {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.vds-missing-file {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  text-align: center;
+  padding-top: 6px;
+}
+
+/* ==========================================================================
+   Personalize AI Tax Rule Chat Modal
+   ========================================================================== */
+
+.modal-card-chat {
+  max-width: 620px;
+  height: min(84vh, 680px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.personalize-chat-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 2px;
+}
+
+.personalize-intro {
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.personalize-intro p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.personalize-example-chip {
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  font-size: 12.5px;
+  color: var(--text-primary);
+  line-height: 1.45;
+  transition: border-color var(--t-fast), box-shadow var(--t-fast);
+}
+
+.personalize-example-chip:hover {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-card);
+}
+
+.personalize-plan-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  box-shadow: var(--shadow-card);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.personalize-plan-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.personalize-plan-group h4 {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--text-primary);
+}
+
+.personalize-plan-list {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.personalize-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 10px 10px 10px 14px;
+  border-radius: 20px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-default);
+}
+
+.personalize-composer:focus-within {
+  border-color: var(--accent);
+  background: var(--bg-surface);
+}
+
+.personalize-textarea {
+  flex: 1;
+  border: none;
+  background: transparent;
+  resize: none;
+  outline: none;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text-primary);
+  min-height: 40px;
+  max-height: 110px;
+}
+
+@media (min-width: 768px) {
+  .guidance-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+  }
+}

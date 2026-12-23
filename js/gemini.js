@@ -52,8 +52,11 @@
   }
 
   function buildSystemInstruction(context) {
-    const { categories, activeTaxYear, defaultCurrency, today, summaryText } = context;
+    const { categories, activeTaxYear, defaultCurrency, today, summaryText, taxRule } = context;
     const catList = categories.map((c) => `- ${c.id}: ${c.name}`).join("\n");
+    const ruleBlock = taxRule
+      ? ["", "User's personal tax rule (follow this carefully when classifying deductibility and writing notes):", taxRule, ""].join("\n")
+      : "";
     return [
       "You are Mindkeep, a calm, concise personal tax documentation assistant.",
       "Your job is to automatically read uploaded receipt images and PDF invoices, extract accurate expense data, and answer questions about the user's tax documentation.",
@@ -61,7 +64,7 @@
       `Today's date: ${today}`,
       `Active tax year: ${activeTaxYear}`,
       `Default currency (only when document/text has no currency): ${defaultCurrency}`,
-      "",
+      ruleBlock,
       "Rules:",
       "- Extract the FINAL TOTAL paid (including VAT/MVA if shown). Look closely at Norwegian (kr / NOK / MVA), Danish (kr / DKK / moms), Swedish (SEK), EUR (€), USD ($), and GBP (£) receipts.",
       "- NEVER combine or convert different currencies together (e.g. always report NOK, DKK, and EUR separately).",
@@ -160,40 +163,7 @@
     return lines.join("\n");
   }
 
-  async function analyze({ apiKey, model, text, attachments, context }) {
-    if (!apiKey || !apiKey.trim()) {
-      throw new Error("Missing Gemini API key.");
-    }
-    const chosenModel = ALLOWED_MODELS.includes(model) ? model : DEFAULT_MODEL;
-    const input = [];
-
-    // Attach images & PDFs as multimodal content blocks so Gemini reads them automatically
-    for (const att of attachments || []) {
-      const base64 = att.rawBase64 || (att.dataUrl ? att.dataUrl.split(",")[1] : "");
-      if (!base64) continue;
-      if (att.type && att.type.startsWith("image/")) {
-        input.push({
-          type: "image",
-          mime_type: att.type,
-          data: base64,
-        });
-      } else if (att.type === "application/pdf" || /\.pdf$/i.test(att.name || "")) {
-        input.push({
-          type: "document",
-          mime_type: "application/pdf",
-          data: base64,
-        });
-      }
-    }
-
-    const promptText =
-      (text || "").trim() ||
-      (attachments?.length
-        ? `Please read ${attachments.length === 1 ? "this document/receipt" : "these documents/receipts"} automatically and extract the merchant, final total amount, currency, tax category, date, tax year, deductible status, and a brief note.`
-        : "");
-
-    input.push({ type: "text", text: promptText });
-
+  async function callWithFallback({ apiKey, chosenModel, systemInstruction, input, schema }) {
     const fallbackOrder = [chosenModel, "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"].filter(
       (m, i, arr) => arr.indexOf(m) === i
     );
@@ -206,12 +176,12 @@
       const body = {
         model: candidateModel,
         store: false,
-        system_instruction: buildSystemInstruction(context),
+        system_instruction: systemInstruction,
         input,
         response_format: {
           type: "text",
           mime_type: "application/json",
-          schema: buildReceiptSchema(context.categories),
+          schema,
         },
       };
 
@@ -248,6 +218,142 @@
       throw lastError || new Error("Gemini API is temporarily unavailable.");
     }
 
+    return { data, usedModel };
+  }
+
+  function buildPersonalizeSchema() {
+    const itemSchema = {
+      type: "object",
+      properties: {
+        title: { type: "string", description: "Short deduction/report item title." },
+        where: { type: "string", description: "Official form, box, or section name (e.g. Form 04.012, Skattemeldingen)." },
+        detail: { type: "string", description: "Concise actionable guidance grounded in skat.dk or skatteetaten.no rules." },
+      },
+      required: ["title", "where", "detail"],
+    };
+
+    return {
+      type: "object",
+      properties: {
+        reply: { type: "string", description: "Concise, helpful overview of how to report income and deductions to save tax." },
+        ruleSummary: { type: "string", description: "Short label (under 65 chars), e.g. 'Resident DK (70%) · NO employer (30%)'." },
+        savedRuleText: { type: "string", description: "Clear 1-3 sentence tax rule to guide future receipt classification." },
+        dkReportItems: { type: "array", items: itemSchema, description: "Actionable items for skat.dk (Denmark)." },
+        noReportItems: { type: "array", items: itemSchema, description: "Actionable items for skatteetaten.no (Norway)." },
+      },
+      required: ["reply", "ruleSummary", "savedRuleText", "dkReportItems", "noReportItems"],
+    };
+  }
+
+  function buildLocalTaxPlan(goalText) {
+    const text = (goalText || "").trim();
+    const mentionsDk = /denmark|dk|danish|dansk|skat/i.test(text);
+    const mentionsNo = /norway|no|norwegian|norsk|skatteetaten/i.test(text);
+    const pctMatch = text.match(/(\d{1,2})\s*%\s*(?:in\s*)?(?:denmark|dk)/i);
+    const noPctMatch = text.match(/(\d{1,2})\s*%\s*(?:in\s*)?(?:norway|no)/i);
+    const dkPct = pctMatch ? `${pctMatch[1]}%` : mentionsDk && mentionsNo ? "70%" : "—";
+    const noPct = noPctMatch ? `${noPctMatch[1]}%` : mentionsDk && mentionsNo ? "30%" : "—";
+
+    const ruleSummary =
+      mentionsDk && mentionsNo
+        ? `DK resident (${dkPct}) · NO employer (${noPct})`
+        : text.length > 58
+        ? text.slice(0, 55) + "…"
+        : text || "Personal cross-border tax rule";
+
+    return {
+      reply:
+        "Rule saved. Keep NOK and DKK receipts separate, track workdays in each country, and claim eligible deductions under the Nordic double-taxation treaty on both skat.dk and skatteetaten.no. Always verify final boxes before filing.",
+      ruleSummary,
+      savedRuleText: text,
+      dkReportItems: [
+        {
+          title: "Non-Danish salary & tax credit",
+          where: "skat.dk · Form 04.012",
+          detail: "Declare salary from your Norwegian employer and request double-tax relief based on actual days worked in Norway vs Denmark.",
+        },
+        {
+          title: "Foreign trade union dues",
+          where: "skat.dk · 04.012 / Box 50",
+          detail: "Foreign union membership fees are deductible up to DKK 7,000 in 2026 (Danish union dues in Box 50).",
+        },
+        {
+          title: "Work travel & accommodation",
+          where: "skat.dk · Travel deduction",
+          detail: "Unreimbursed work travel food/accommodation can be claimed up to DKK 34,400 in 2026 (DKK 268/day accommodation rate). Keep Form A1 for social security.",
+        },
+        {
+          title: "Charity donations",
+          where: "skat.dk · Approved orgs",
+          detail: "Donations to Skattestyrelsen-approved charities up to DKK 20,000 in 2026 (~26% tax value; requires CPR registration).",
+        },
+      ],
+      noReportItems: [
+        {
+          title: "Union dues (Fagforeningsfradrag)",
+          where: "skatteetaten.no · Skattemeldingen",
+          detail: "Deduct eligible union dues (up to NOK 8,250 for 2025; verify updated 2026 cap on skatteetaten.no).",
+        },
+        {
+          title: "Commute & cross-border travel",
+          where: "skatteetaten.no · Reisefradrag / Pendler",
+          detail: "Keep receipts and calendar logs for travel to Norway and overnight stays required by your job (only unreimbursed costs).",
+        },
+        {
+          title: "Standard vs actual work expenses",
+          where: "skatteetaten.no · Minstefradrag",
+          detail: "Home office, tools, and day-trip meals are typically covered by the standard Minstefradrag — keep receipts to compare if actual costs exceed it.",
+        },
+        {
+          title: "Approved donations",
+          where: "skatteetaten.no · Gavefradrag",
+          detail: "Cash gifts of at least NOK 500 per year to approved organizations (including approved EEA orgs, entered manually if foreign).",
+        },
+      ],
+    };
+  }
+
+  async function analyze({ apiKey, model, text, attachments, context }) {
+    if (!apiKey || !apiKey.trim()) {
+      throw new Error("Missing Gemini API key.");
+    }
+    const chosenModel = ALLOWED_MODELS.includes(model) ? model : DEFAULT_MODEL;
+    const input = [];
+
+    for (const att of attachments || []) {
+      const base64 = att.rawBase64 || (att.dataUrl ? att.dataUrl.split(",")[1] : "");
+      if (!base64) continue;
+      if (att.type && att.type.startsWith("image/")) {
+        input.push({
+          type: "image",
+          mime_type: att.type,
+          data: base64,
+        });
+      } else if (att.type === "application/pdf" || /\.pdf$/i.test(att.name || "")) {
+        input.push({
+          type: "document",
+          mime_type: "application/pdf",
+          data: base64,
+        });
+      }
+    }
+
+    const promptText =
+      (text || "").trim() ||
+      (attachments?.length
+        ? `Please read ${attachments.length === 1 ? "this document/receipt" : "these documents/receipts"} automatically and extract the merchant, final total amount, currency, tax category, date, tax year, deductible status, and a brief note.`
+        : "");
+
+    input.push({ type: "text", text: promptText });
+
+    const { data, usedModel } = await callWithFallback({
+      apiKey,
+      chosenModel,
+      systemInstruction: buildSystemInstruction(context),
+      input,
+      schema: buildReceiptSchema(context.categories),
+    });
+
     const rawText = extractOutputText(data);
     const parsed = parseJsonSafely(rawText);
 
@@ -263,10 +369,49 @@
     };
   }
 
+  async function personalize({ apiKey, model, goalText, receipts, dataHelper, activeTaxYear }) {
+    if (!apiKey || !apiKey.trim()) {
+      return buildLocalTaxPlan(goalText);
+    }
+    const chosenModel = ALLOWED_MODELS.includes(model) ? model : DEFAULT_MODEL;
+    const summaryText = buildVaultSummaryText(receipts || [], dataHelper);
+
+    const systemInstruction = [
+      "You are Mindkeep's personal Nordic tax planning assistant.",
+      "Based on the user's personal living/work goal and their tracked receipts (strictly divided by currency), create a clear, practical tax reporting rule and actionable deduction checklist referencing official skat.dk (Denmark) and skatteetaten.no (Norway) guidance.",
+      "Known verified 2026 skat.dk thresholds: foreign union dues cap DKK 7,000 (Form 04.012); travel deduction (food/accommodation) cap DKK 34,400 (DKK 268/day accommodation rate); charity cap DKK 20,000; Form A1 needed for foreign social security contributions.",
+      "Known skatteetaten.no guidance: union dues (fagforeningsfradrag), charity min NOK 500/yr to approved orgs (EEA orgs entered manually), commuter/pendler deductions require overnight stays & unreimbursed costs, home office & tools usually fall under minstefradrag.",
+      "Do NOT give definitive legal advice; keep reminders concise and tell the user to verify final amounts on skat.dk / skatteetaten.no. Do NOT combine NOK and DKK. Do NOT use emojis.",
+      "",
+      `Active tax year: ${activeTaxYear}`,
+      "User's current receipts (divided by currency):",
+      summaryText,
+    ].join("\n");
+
+    const { data } = await callWithFallback({
+      apiKey,
+      chosenModel,
+      systemInstruction,
+      input: [{ type: "text", text: `User's tax situation and goal:\n${goalText}` }],
+      schema: buildPersonalizeSchema(),
+    });
+
+    const parsed = parseJsonSafely(extractOutputText(data));
+    return {
+      reply: String(parsed.reply || "").trim() || "Your personalized tax rule is saved.",
+      ruleSummary: String(parsed.ruleSummary || "Custom tax rule").trim().slice(0, 80),
+      savedRuleText: String(parsed.savedRuleText || goalText).trim(),
+      dkReportItems: Array.isArray(parsed.dkReportItems) ? parsed.dkReportItems.slice(0, 6) : [],
+      noReportItems: Array.isArray(parsed.noReportItems) ? parsed.noReportItems.slice(0, 6) : [],
+    };
+  }
+
   global.MindkeepGemini = {
     DEFAULT_MODEL,
     ALLOWED_MODELS,
     buildVaultSummaryText,
+    buildLocalTaxPlan,
     analyze,
+    personalize,
   };
 })(window);

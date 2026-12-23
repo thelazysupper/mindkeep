@@ -6,12 +6,15 @@
   const Data = window.MindkeepData;
   const Parser = window.MindkeepParser;
   const Gemini = window.MindkeepGemini;
+  const Files = window.MindkeepFiles;
 
   const state = Data.loadState();
   let activeView = "chat";
   let overviewCurrencyFilter = "ALL";
   let overviewDeductibleOnly = false;
-  let openCategoryKeys = new Set();
+  let activeViewerReceiptId = null;
+  let activeViewerBlobUrl = null;
+  let activeViewerDownload = null;
   let pendingAttachments = [];
   let modalAttachment = null;
   let toastTimer = null;
@@ -62,6 +65,7 @@
     deductibleToggle: $("deductibleToggle"),
     currencyTotalsGrid: $("currencyTotalsGrid"),
     categoriesWrapper: $("categoriesWrapper"),
+    taxGuidanceSection: $("taxGuidanceSection"),
 
     vaultBackdrop: $("vaultBackdrop"),
     vaultDrawer: $("vaultDrawer"),
@@ -93,6 +97,8 @@
     closeProfileModal: $("closeProfileModal"),
     profileNameInput: $("profileNameInput"),
     defaultCurrencySelect: $("defaultCurrencySelect"),
+    openPersonalizeBtn: $("openPersonalizeBtn"),
+    personalizeStatusSub: $("personalizeStatusSub"),
     geminiStatusPill: $("geminiStatusPill"),
     geminiApiKeyInput: $("geminiApiKeyInput"),
     geminiModelSelect: $("geminiModelSelect"),
@@ -101,6 +107,23 @@
     clearChatBtn: $("clearChatBtn"),
     resetSampleBtn: $("resetSampleBtn"),
     clearAllDataBtn: $("clearAllDataBtn"),
+
+    receiptViewerBackdrop: $("receiptViewerBackdrop"),
+    viewerTitle: $("viewerTitle"),
+    viewerSubtitle: $("viewerSubtitle"),
+    viewerOpenTabBtn: $("viewerOpenTabBtn"),
+    viewerDownloadBtn: $("viewerDownloadBtn"),
+    closeViewerBtn: $("closeViewerBtn"),
+    viewerBody: $("viewerBody"),
+    viewerDeleteBtn: $("viewerDeleteBtn"),
+    viewerEditBtn: $("viewerEditBtn"),
+    viewerDoneBtn: $("viewerDoneBtn"),
+
+    personalizeModalBackdrop: $("personalizeModalBackdrop"),
+    closePersonalizeModal: $("closePersonalizeModal"),
+    personalizeChatBody: $("personalizeChatBody"),
+    personalizeInput: $("personalizeInput"),
+    personalizeSendBtn: $("personalizeSendBtn"),
 
     lightboxBackdrop: $("lightboxBackdrop"),
     closeLightboxBtn: $("closeLightboxBtn"),
@@ -358,12 +381,22 @@
     els.geminiStatusPill.classList.toggle("is-connected", hasKey);
   }
 
+  function updatePersonalizeStatus() {
+    if (!els.personalizeStatusSub) return;
+    if (state.taxProfile?.ruleSummary) {
+      els.personalizeStatusSub.textContent = state.taxProfile.ruleSummary;
+    } else {
+      els.personalizeStatusSub.textContent = "Set your tax rule & filing plan";
+    }
+  }
+
   function openProfileModal() {
     closeAllMenus();
     els.profileNameInput.value = state.profileName || "Alex";
     els.defaultCurrencySelect.value = state.defaultCurrency || "NOK";
     els.geminiApiKeyInput.value = state.geminiApiKey || "";
     els.geminiModelSelect.value = state.geminiModel || Gemini.DEFAULT_MODEL;
+    updatePersonalizeStatus();
     updateGeminiStatusPill();
     els.profileModalBackdrop.classList.remove("is-hidden");
     els.profileModalBackdrop.setAttribute("aria-hidden", "false");
@@ -372,6 +405,261 @@
   function closeProfileModal() {
     els.profileModalBackdrop.classList.add("is-hidden");
     els.profileModalBackdrop.setAttribute("aria-hidden", "true");
+  }
+
+  /* ------------------------------------------------------------------------
+     Actual Receipt Viewer Modal (PDF / Image / Digital Sheet)
+     ------------------------------------------------------------------------ */
+
+  function cleanupViewerBlob() {
+    if (activeViewerBlobUrl) {
+      URL.revokeObjectURL(activeViewerBlobUrl);
+      activeViewerBlobUrl = null;
+    }
+    activeViewerDownload = null;
+  }
+
+  function closeReceiptViewer() {
+    cleanupViewerBlob();
+    activeViewerReceiptId = null;
+    els.receiptViewerBackdrop.classList.add("is-hidden");
+    els.receiptViewerBackdrop.setAttribute("aria-hidden", "true");
+    els.viewerBody.innerHTML = "";
+  }
+
+  async function openReceiptViewer(receiptId) {
+    const r = state.receipts.find((item) => item.id === receiptId);
+    if (!r) return;
+    closeAllMenus();
+    cleanupViewerBlob();
+    activeViewerReceiptId = r.id;
+
+    const cat = Data.getCategory(r.category);
+    els.viewerTitle.textContent = r.merchant || "Receipt";
+    els.viewerSubtitle.textContent = `${Data.formatMoney(r.amount, r.currency)} · ${Data.formatDateShort(r.date)} · ${cat.name}`;
+    els.viewerOpenTabBtn.classList.add("is-hidden");
+    els.viewerDownloadBtn.classList.add("is-hidden");
+    els.viewerBody.innerHTML = `<div class="vds-missing-file" style="padding:40px 20px;">Loading receipt…</div>`;
+
+    els.receiptViewerBackdrop.classList.remove("is-hidden");
+    els.receiptViewerBackdrop.setAttribute("aria-hidden", "false");
+
+    let stored = Files ? await Files.getFile(r.id) : null;
+    // Ignore stale result if user already closed or switched receipts
+    if (activeViewerReceiptId !== r.id) return;
+
+    const fileName = stored?.name || r.attachment?.name || `${r.merchant || "receipt"}.pdf`;
+    const fileType = stored?.type || r.attachment?.type || "";
+    const dataUrl = stored?.dataUrl || r.attachment?.dataUrl || null;
+    const rawBase64 = stored?.rawBase64 || null;
+
+    if (fileType.startsWith("image/") && dataUrl) {
+      els.viewerBody.innerHTML = `<img class="viewer-img" src="${dataUrl}" alt="${escapeHtml(r.merchant)}" />`;
+      els.viewerDownloadBtn.classList.remove("is-hidden");
+      activeViewerDownload = { url: dataUrl, name: fileName };
+      els.viewerOpenTabBtn.classList.remove("is-hidden");
+      return;
+    }
+
+    if ((fileType === "application/pdf" || /\.pdf$/i.test(fileName)) && rawBase64 && Files) {
+      const blobUrl = Files.base64ToBlobUrl(rawBase64, "application/pdf");
+      if (blobUrl) {
+        activeViewerBlobUrl = blobUrl;
+        activeViewerDownload = { url: blobUrl, name: fileName };
+        els.viewerBody.innerHTML = `<iframe class="viewer-pdf-frame" src="${blobUrl}" title="${escapeHtml(fileName)}"></iframe>`;
+        els.viewerOpenTabBtn.classList.remove("is-hidden");
+        els.viewerDownloadBtn.classList.remove("is-hidden");
+        return;
+      }
+    }
+
+    // Digital receipt sheet fallback (for text-logged entries or sample receipts without stored binary)
+    els.viewerBody.innerHTML = `
+      <div class="viewer-digital-sheet">
+        <div class="vds-amount-block">
+          <span class="vds-label">Total Paid</span>
+          <span class="vds-amount">${escapeHtml(Data.formatMoney(r.amount, r.currency))}</span>
+        </div>
+        <div class="vds-grid">
+          <div class="vds-field">
+            <span class="vds-label">Date</span>
+            <span class="vds-val">${escapeHtml(Data.formatDateShort(r.date))}</span>
+          </div>
+          <div class="vds-field">
+            <span class="vds-label">Tax Year</span>
+            <span class="vds-val">${escapeHtml(r.taxYear)}</span>
+          </div>
+          <div class="vds-field">
+            <span class="vds-label">Category</span>
+            <span class="vds-val">${escapeHtml(cat.name)}</span>
+          </div>
+          <div class="vds-field">
+            <span class="vds-label">Tax Status</span>
+            <span class="vds-val">${escapeHtml(statusLabel(r.status))}</span>
+          </div>
+        </div>
+        ${r.note ? `<div class="vds-note-box">${escapeHtml(r.note)}</div>` : ""}
+        <div class="vds-missing-file">
+          ${
+            r.attachment
+              ? `File reference: <strong>${escapeHtml(r.attachment.name)}</strong> (no local binary stored for this sample/legacy entry). Click <strong>Edit details</strong> to attach the original file.`
+              : `No image or PDF attached yet. Click <strong>Edit details</strong> to attach the original receipt.`
+          }
+        </div>
+      </div>
+    `;
+  }
+
+  /* ------------------------------------------------------------------------
+     Personalize AI Tax Rule Chat Modal
+     ------------------------------------------------------------------------ */
+
+  const PERSONALIZE_EXAMPLE =
+    "I live in Denmark, have a Norwegian employer and need an overview and tracking of my bills for tax documentation. I am 70% in Denmark and 30% in Norway.";
+
+  function renderPersonalizeChat() {
+    const msgs = Array.isArray(state.personalizeMessages) ? state.personalizeMessages : [];
+    const introHtml = `
+      <div class="personalize-intro">
+        <p>Describe your tax situation and goal. Mindkeep will save your rule to classify future receipts and build a tailored <strong>skat.dk</strong> &amp; <strong>skatteetaten.no</strong> tax report checklist.</p>
+        <button type="button" class="personalize-example-chip" data-personalize-example="1">
+          "${escapeHtml(PERSONALIZE_EXAMPLE)}"
+        </button>
+      </div>
+    `;
+
+    const msgsHtml = msgs
+      .map((m) => {
+        if (m.role === "user") {
+          return `
+            <div class="msg-row is-user">
+              <div class="msg-bubble-user">${escapeHtml(m.text)}</div>
+            </div>
+          `;
+        }
+        if (m.thinking) {
+          return `
+            <div class="msg-row is-assistant">
+              <div class="msg-thinking">
+                <span class="thinking-dot" aria-hidden="true"></span>
+                <span>${escapeHtml(m.text)}</span>
+              </div>
+            </div>
+          `;
+        }
+        let planHtml = "";
+        if (m.plan) {
+          const dkList = (m.plan.dkReportItems || [])
+            .map((it) => `<li><strong>${escapeHtml(it.title)}</strong> (${escapeHtml(it.where)}): ${escapeHtml(it.detail)}</li>`)
+            .join("");
+          const noList = (m.plan.noReportItems || [])
+            .map((it) => `<li><strong>${escapeHtml(it.title)}</strong> (${escapeHtml(it.where)}): ${escapeHtml(it.detail)}</li>`)
+            .join("");
+          planHtml = `
+            <div class="personalize-plan-card">
+              <div class="personalize-plan-head">
+                <span class="ai-badge">${Data.iconSvg("sparkles", "ui-icon-xs")} Active Rule</span>
+                <span class="summary-count">${escapeHtml(m.plan.ruleSummary)}</span>
+              </div>
+              ${dkList ? `<div class="personalize-plan-group"><h4>Denmark — skat.dk</h4><ul class="personalize-plan-list">${dkList}</ul></div>` : ""}
+              ${noList ? `<div class="personalize-plan-group"><h4>Norway — skatteetaten.no</h4><ul class="personalize-plan-list">${noList}</ul></div>` : ""}
+            </div>
+          `;
+        }
+        return `
+          <div class="msg-row is-assistant">
+            ${m.text ? `<div class="msg-assistant-text">${escapeHtml(m.text)}</div>` : ""}
+            ${planHtml}
+          </div>
+        `;
+      })
+      .join("");
+
+    els.personalizeChatBody.innerHTML = msgs.length ? msgsHtml : introHtml;
+    requestAnimationFrame(() => {
+      els.personalizeChatBody.scrollTop = els.personalizeChatBody.scrollHeight;
+    });
+  }
+
+  function openPersonalizeModal() {
+    closeProfileModal();
+    closeAllMenus();
+    renderPersonalizeChat();
+    els.personalizeModalBackdrop.classList.remove("is-hidden");
+    els.personalizeModalBackdrop.setAttribute("aria-hidden", "false");
+    setTimeout(() => els.personalizeInput.focus(), 60);
+  }
+
+  function closePersonalizeModal() {
+    els.personalizeModalBackdrop.classList.add("is-hidden");
+    els.personalizeModalBackdrop.setAttribute("aria-hidden", "true");
+  }
+
+  async function handlePersonalizeSend() {
+    const goalText = (els.personalizeInput.value || "").trim();
+    if (!goalText) return;
+    if (!Array.isArray(state.personalizeMessages)) state.personalizeMessages = [];
+
+    els.personalizeInput.value = "";
+    state.personalizeMessages.push({
+      id: Data.createId("pmsg"),
+      role: "user",
+      text: goalText,
+      createdAt: Date.now(),
+    });
+    const thinkId = Data.createId("pthink");
+    state.personalizeMessages.push({
+      id: thinkId,
+      role: "assistant",
+      thinking: true,
+      text: (state.geminiApiKey || "").trim() ? "Building your personalized tax plan with Gemini…" : "Saving rule & building checklist…",
+      createdAt: Date.now(),
+    });
+    renderPersonalizeChat();
+
+    try {
+      const plan = await Gemini.personalize({
+        apiKey: state.geminiApiKey || "",
+        model: state.geminiModel || Gemini.DEFAULT_MODEL,
+        goalText,
+        receipts: state.receipts,
+        dataHelper: Data,
+        activeTaxYear: state.activeTaxYear,
+      });
+
+      state.personalizeMessages = state.personalizeMessages.filter((m) => m.id !== thinkId);
+      state.taxProfile = {
+        ...plan,
+        updatedAt: Date.now(),
+      };
+      state.personalizeMessages.push({
+        id: Data.createId("pmsg"),
+        role: "assistant",
+        text: plan.reply,
+        plan,
+        createdAt: Date.now(),
+      });
+      persist();
+      updatePersonalizeStatus();
+      renderPersonalizeChat();
+      if (activeView === "overview") renderOverview();
+      showToast("Personal tax rule saved");
+    } catch (err) {
+      state.personalizeMessages = state.personalizeMessages.filter((m) => m.id !== thinkId);
+      const fallback = Gemini.buildLocalTaxPlan(goalText);
+      state.taxProfile = { ...fallback, updatedAt: Date.now() };
+      state.personalizeMessages.push({
+        id: Data.createId("pmsg"),
+        role: "assistant",
+        text: `Saved your rule using built-in skat.dk & skatteetaten.no guidance (${err.message}).`,
+        plan: fallback,
+        createdAt: Date.now(),
+      });
+      persist();
+      updatePersonalizeStatus();
+      renderPersonalizeChat();
+      if (activeView === "overview") renderOverview();
+    }
   }
 
   function renderModalAttachmentPreview() {
@@ -509,7 +797,8 @@
         </div>
         <div class="receipt-card-actions">
           <div class="card-action-group">
-            <button type="button" class="text-link-btn" data-edit-receipt="${escapeHtml(receipt.id)}">Edit details</button>
+            <button type="button" class="text-link-btn is-accent" data-view-receipt="${escapeHtml(receipt.id)}">View receipt</button>
+            <button type="button" class="text-link-btn" data-edit-receipt="${escapeHtml(receipt.id)}">Edit</button>
             <button type="button" class="text-link-btn" data-delete-receipt="${escapeHtml(receipt.id)}">Remove</button>
           </div>
           <button type="button" class="text-link-btn is-accent" data-goto-overview="${escapeHtml(receipt.currency)}">Overview →</button>
@@ -672,6 +961,7 @@
             defaultCurrency: state.defaultCurrency,
             today: Data.todayIso(),
             summaryText: Gemini.buildVaultSummaryText(state.receipts, Data),
+            taxRule: state.taxProfile?.savedRuleText || "",
           },
         });
 
@@ -679,7 +969,8 @@
         state.messages = state.messages.filter((m) => m.id !== thinkingId);
 
         if (result.intent === "receipt" && result.receipts.length > 0) {
-          result.receipts.forEach((extracted, idx) => {
+          for (let idx = 0; idx < result.receipts.length; idx++) {
+            const extracted = result.receipts[idx];
             const linkedAtt = attachments[idx] || (attachments.length === 1 ? attachments[0] : null);
             const receipt = {
               id: Data.createId("rcp"),
@@ -687,6 +978,9 @@
               attachment: linkedAtt ? { name: linkedAtt.name, type: linkedAtt.type, dataUrl: linkedAtt.dataUrl } : null,
               createdAt: Date.now() + idx,
             };
+            if (linkedAtt && Files) {
+              Files.saveFile(receipt.id, linkedAtt);
+            }
             state.receipts.unshift(receipt);
             state.messages.push({
               id: Data.createId("msg"),
@@ -695,7 +989,7 @@
               receiptId: receipt.id,
               createdAt: Date.now() + idx + 1,
             });
-          });
+          }
           showToast(
             result.receipts.length === 1
               ? `Gemini saved ${Data.formatMoney(result.receipts[0].amount, result.receipts[0].currency)}`
@@ -736,6 +1030,9 @@
           attachment: { name: att.name, type: att.type, dataUrl: att.dataUrl },
           createdAt: Date.now() + idx,
         };
+        if (att && Files) {
+          Files.saveFile(receipt.id, att);
+        }
         state.receipts.unshift(receipt);
         const noteText = parsed.needsAmount
           ? `Saved <strong>${escapeHtml(att.name)}</strong> to ${escapeHtml(receipt.taxYear)}. Add the amount below so your totals stay accurate:`
@@ -918,43 +1215,28 @@
         const rowsHtml = g.categories
           .map((cb) => {
             const pct = g.total > 0 ? Math.max(4, Math.round((cb.total / g.total) * 100)) : 0;
-            const key = `${g.currency}::${cb.category.id}`;
-            const isOpen = openCategoryKeys.has(key);
             return `
-              <div class="cat-group ${isOpen ? "is-open" : ""}" data-cat-group="${escapeHtml(key)}">
-                <button type="button" class="cat-row" data-toggle-cat="${escapeHtml(key)}" aria-expanded="${String(isOpen)}">
-                  <div class="cat-row-top">
-                    <div class="cat-row-left">
-                      <span class="cat-icon-box" aria-hidden="true">${Data.iconSvg(cb.category.icon, "ui-icon-md")}</span>
-                      <span class="cat-name">${escapeHtml(cb.category.name)}</span>
-                      <span class="cat-count">${cb.items.length}</span>
-                    </div>
-                    <div class="cat-row-right">
-                      <span class="cat-total">${escapeHtml(Data.formatMoney(cb.total, g.currency))}</span>
-                      <svg class="cat-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <polyline points="6 9 12 15 18 9" />
-                      </svg>
-                    </div>
+              <button
+                type="button"
+                class="cat-row"
+                data-open-vault-filter="${escapeHtml(`${g.currency} ${cb.category.name}`)}"
+                title="Open receipts in Vault"
+              >
+                <div class="cat-row-top">
+                  <div class="cat-row-left">
+                    <span class="cat-icon-box" aria-hidden="true">${Data.iconSvg(cb.category.icon, "ui-icon-md")}</span>
+                    <span class="cat-name">${escapeHtml(cb.category.name)}</span>
+                    <span class="cat-count">${cb.items.length}</span>
                   </div>
-                  <div class="cat-bar-track" aria-hidden="true">
-                    <div class="cat-bar-fill" style="width: ${pct}%"></div>
+                  <div class="cat-row-right">
+                    <span class="cat-total">${escapeHtml(Data.formatMoney(cb.total, g.currency))}</span>
+                    ${Data.iconSvg("chevron-right", "ui-icon-sm cat-chevron")}
                   </div>
-                </button>
-                <div class="cat-items">
-                  ${cb.items
-                    .map(
-                      (item) => `
-                    <button type="button" class="cat-item-row" data-edit-receipt="${escapeHtml(item.id)}">
-                      <div class="cat-item-left">
-                        <span class="cat-item-merchant">${escapeHtml(item.merchant)}</span>
-                        <span class="cat-item-meta">${escapeHtml(Data.formatDateShort(item.date))} · ${escapeHtml(statusLabel(item.status))}${item.attachment ? ` · <span class="inline-attach-icon" title="Has attachment">${Data.iconSvg("paperclip", "ui-icon-xs")}</span>` : ""}</span>
-                      </div>
-                      <span class="cat-item-amount">${escapeHtml(Data.formatMoney(item.amount, item.currency))}</span>
-                    </button>`
-                    )
-                    .join("")}
                 </div>
-              </div>
+                <div class="cat-bar-track" aria-hidden="true">
+                  <div class="cat-bar-fill" style="width: ${pct}%"></div>
+                </div>
+              </button>
             `;
           })
           .join("");
@@ -973,6 +1255,90 @@
         `;
       })
       .join("");
+
+    renderTaxGuidance();
+  }
+
+  function renderTaxGuidance() {
+    if (!els.taxGuidanceSection) return;
+    const defaultPlan = Gemini
+      ? Gemini.buildLocalTaxPlan("Denmark and Norway cross-border personal tax")
+      : { dkReportItems: [], noReportItems: [] };
+    const profile = state.taxProfile;
+    const dkItems = profile?.dkReportItems?.length ? profile.dkReportItems : defaultPlan.dkReportItems;
+    const noItems = profile?.noReportItems?.length ? profile.noReportItems : defaultPlan.noReportItems;
+
+    const topCard = profile
+      ? `
+        <div class="guidance-top-card">
+          <div class="guidance-top-copy">
+            <span class="guidance-eyebrow">${Data.iconSvg("sparkles", "ui-icon-xs")} Personalized Tax Rule</span>
+            <h3 class="guidance-rule-title">${escapeHtml(profile.ruleSummary)}</h3>
+            <p class="guidance-rule-desc">${escapeHtml(profile.reply)}</p>
+          </div>
+          <button type="button" class="soft-pill-btn" data-open-personalize="1">
+            ${Data.iconSvg("sliders-horizontal", "ui-icon-xs")}
+            <span>Edit rule</span>
+          </button>
+        </div>
+      `
+      : `
+        <div class="guidance-top-card">
+          <div class="guidance-top-copy">
+            <span class="guidance-eyebrow">${Data.iconSvg("sliders-horizontal", "ui-icon-xs")} Tax Rule</span>
+            <h3 class="guidance-rule-title">Personalize your tax report guide</h3>
+            <p class="guidance-rule-desc">Tell Mindkeep where you live and work (for example: 70% Denmark, 30% Norway with a Norwegian employer) to tailor what to claim on skat.dk and skatteetaten.no.</p>
+          </div>
+          <button type="button" class="btn-primary" data-open-personalize="1">Personalize</button>
+        </div>
+      `;
+
+    const renderItems = (items) =>
+      items
+        .map(
+          (it) => `
+          <div class="authority-item">
+            <div class="authority-item-top">
+              <span class="authority-item-title">${escapeHtml(it.title)}</span>
+              <span class="authority-item-where">${escapeHtml(it.where)}</span>
+            </div>
+            <div class="authority-item-detail">${escapeHtml(it.detail)}</div>
+          </div>`
+        )
+        .join("");
+
+    els.taxGuidanceSection.innerHTML = `
+      ${topCard}
+      <div class="guidance-grid">
+        <div class="authority-card">
+          <div class="authority-head">
+            <div class="authority-brand">
+              <span class="cur-badge" data-cur="DKK">DKK</span>
+              <h3 class="authority-title">Denmark · skat.dk</h3>
+            </div>
+            <a class="authority-link" href="https://skat.dk/en-us/individuals/cross-border-tax-matters" target="_blank" rel="noopener noreferrer">
+              <span>skat.dk</span>
+              ${Data.iconSvg("external-link", "ui-icon-xs")}
+            </a>
+          </div>
+          <div class="authority-list">${renderItems(dkItems)}</div>
+        </div>
+        <div class="authority-card">
+          <div class="authority-head">
+            <div class="authority-brand">
+              <span class="cur-badge" data-cur="NOK">NOK</span>
+              <h3 class="authority-title">Norway · skatteetaten.no</h3>
+            </div>
+            <a class="authority-link" href="https://www.skatteetaten.no/en/person/taxes/" target="_blank" rel="noopener noreferrer">
+              <span>skatteetaten.no</span>
+              ${Data.iconSvg("external-link", "ui-icon-xs")}
+            </a>
+          </div>
+          <div class="authority-list">${renderItems(noItems)}</div>
+        </div>
+      </div>
+      <p class="guidance-disclaimer">Reference guidance only — always verify final boxes, rates, and treaty allocation on skat.dk and skatteetaten.no before filing.</p>
+    `;
   }
 
   /* ------------------------------------------------------------------------
@@ -985,9 +1351,11 @@
       .filter((r) => {
         if (!query) return true;
         const cat = Data.getCategory(r.category).name;
-        return [r.merchant, r.currency, r.taxYear, cat, r.note, r.attachment?.name]
+        const haystack = [r.merchant, r.currency, r.taxYear, cat, r.note, r.attachment?.name]
           .filter(Boolean)
-          .some((field) => String(field).toLowerCase().includes(query));
+          .join(" ")
+          .toLowerCase();
+        return query.split(/\s+/).every((token) => haystack.includes(token));
       })
       .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 
@@ -1009,7 +1377,7 @@
         const cat = Data.getCategory(r.category);
         const hasImg = r.attachment && r.attachment.dataUrl;
         return `
-          <button type="button" class="vault-item" data-edit-receipt="${escapeHtml(r.id)}">
+          <button type="button" class="vault-item" data-view-receipt="${escapeHtml(r.id)}">
             ${
               hasImg
                 ? `<img class="vault-item-thumb" src="${r.attachment.dataUrl}" alt="${escapeHtml(r.merchant)}" />`
@@ -1289,28 +1657,30 @@
       renderOverview();
     });
     els.categoriesWrapper.addEventListener("click", (e) => {
-      const editBtn = e.target.closest("[data-edit-receipt]");
-      if (editBtn) {
-        const r = state.receipts.find((item) => item.id === editBtn.dataset.editReceipt);
-        if (r) openReceiptModal(r);
-        return;
+      const vaultFilterBtn = e.target.closest("[data-open-vault-filter]");
+      if (vaultFilterBtn) {
+        els.vaultSearchInput.value = vaultFilterBtn.dataset.openVaultFilter || "";
+        openVault();
       }
-      const toggleBtn = e.target.closest("[data-toggle-cat]");
-      if (!toggleBtn) return;
-      const key = toggleBtn.dataset.toggleCat;
-      if (openCategoryKeys.has(key)) {
-        openCategoryKeys.delete(key);
-      } else {
-        openCategoryKeys.add(key);
-      }
-      renderOverview();
     });
 
-    // Delegated clicks inside chat thread & vault
+    // Delegated clicks inside chat thread, overview & vault
     document.addEventListener("click", (e) => {
       // Close floating menus on outside click
       if (!e.target.closest(".popover-anchor")) {
         closeAllMenus();
+      }
+
+      const personalizeBtn = e.target.closest("[data-open-personalize]");
+      if (personalizeBtn) {
+        openPersonalizeModal();
+        return;
+      }
+
+      const viewBtn = e.target.closest("[data-view-receipt]");
+      if (viewBtn) {
+        openReceiptViewer(viewBtn.dataset.viewReceipt);
+        return;
       }
 
       const previewEl = e.target.closest("[data-preview-src]");
@@ -1330,6 +1700,7 @@
       if (delBtn) {
         const id = delBtn.dataset.deleteReceipt;
         state.receipts = state.receipts.filter((item) => item.id !== id);
+        if (Files) Files.deleteFile(id);
         persist();
         renderChat();
         if (activeView === "overview") renderOverview();
@@ -1393,6 +1764,7 @@
         attachment: modalAttachment,
       };
 
+      let savedId = id;
       if (id) {
         const idx = state.receipts.findIndex((r) => r.id === id);
         if (idx !== -1) {
@@ -1405,6 +1777,7 @@
           ...payload,
           createdAt: Date.now(),
         };
+        savedId = created.id;
         state.receipts.unshift(created);
         state.messages.push({
           id: Data.createId("msg"),
@@ -1414,6 +1787,12 @@
           createdAt: Date.now(),
         });
         showToast(`Saved ${Data.formatMoney(created.amount, created.currency)}`);
+      }
+
+      if (savedId && modalAttachment && (modalAttachment.rawBase64 || modalAttachment.dataUrl) && Files) {
+        Files.saveFile(savedId, modalAttachment);
+      } else if (savedId && !modalAttachment && Files) {
+        Files.deleteFile(savedId);
       }
 
       persist();
@@ -1427,12 +1806,70 @@
       const id = els.entryId.value;
       if (!id) return;
       state.receipts = state.receipts.filter((r) => r.id !== id);
+      if (Files) Files.deleteFile(id);
       persist();
       closeReceiptModal();
       renderChat();
       if (activeView === "overview") renderOverview();
       if (els.vaultDrawer.classList.contains("is-open")) renderVault();
       showToast("Receipt deleted");
+    });
+
+    // Receipt Viewer Modal
+    els.closeViewerBtn.addEventListener("click", closeReceiptViewer);
+    els.viewerDoneBtn.addEventListener("click", closeReceiptViewer);
+    els.receiptViewerBackdrop.addEventListener("click", (e) => {
+      if (e.target === els.receiptViewerBackdrop) closeReceiptViewer();
+    });
+    els.viewerEditBtn.addEventListener("click", () => {
+      const r = state.receipts.find((item) => item.id === activeViewerReceiptId);
+      closeReceiptViewer();
+      if (r) openReceiptModal(r);
+    });
+    els.viewerDeleteBtn.addEventListener("click", () => {
+      const id = activeViewerReceiptId;
+      if (!id) return;
+      state.receipts = state.receipts.filter((r) => r.id !== id);
+      if (Files) Files.deleteFile(id);
+      persist();
+      closeReceiptViewer();
+      renderChat();
+      if (activeView === "overview") renderOverview();
+      if (els.vaultDrawer.classList.contains("is-open")) renderVault();
+      showToast("Receipt deleted");
+    });
+    els.viewerOpenTabBtn.addEventListener("click", () => {
+      if (!activeViewerDownload?.url) return;
+      window.open(activeViewerDownload.url, "_blank", "noopener");
+    });
+    els.viewerDownloadBtn.addEventListener("click", () => {
+      if (!activeViewerDownload?.url) return;
+      const a = document.createElement("a");
+      a.href = activeViewerDownload.url;
+      a.download = activeViewerDownload.name || "receipt";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    });
+
+    // Personalize AI Tax Rule Chat Modal
+    els.openPersonalizeBtn.addEventListener("click", openPersonalizeModal);
+    els.closePersonalizeModal.addEventListener("click", closePersonalizeModal);
+    els.personalizeModalBackdrop.addEventListener("click", (e) => {
+      if (e.target === els.personalizeModalBackdrop) closePersonalizeModal();
+    });
+    els.personalizeSendBtn.addEventListener("click", handlePersonalizeSend);
+    els.personalizeInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        handlePersonalizeSend();
+      }
+    });
+    els.personalizeChatBody.addEventListener("click", (e) => {
+      const exBtn = e.target.closest("[data-personalize-example]");
+      if (!exBtn) return;
+      els.personalizeInput.value = PERSONALIZE_EXAMPLE;
+      els.personalizeInput.focus();
     });
 
     // Profile / Settings modal
@@ -1506,6 +1943,8 @@
       if (e.key === "Escape") {
         closeAllMenus();
         closeLightbox();
+        closeReceiptViewer();
+        closePersonalizeModal();
         closeReceiptModal();
         closeProfileModal();
         if (els.vaultDrawer.classList.contains("is-open")) closeVault();

@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,300..800&display=swap" rel="stylesheet" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%231C7C8C'/%3E%3Cpath d='M10 21V11h3l3 5.5L19 11h3v10h-2.4v-6.2L16.9 20h-1.8l-2.7-5.2V21H10z' fill='%23fff'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/styles.css?v=6" />
+  <link rel="stylesheet" href="css/styles.css?v=9" />
 </head>
 <body>
   <div class="app-shell" id="appShell">
@@ -313,8 +313,11 @@
           <!-- Divided Currency Total Cards -->
           <div class="currency-totals-grid" id="currencyTotalsGrid"></div>
 
-          <!-- Category Breakdown (Grouped per currency) -->
+          <!-- Category Breakdown (clean totals, click any category to open Vault) -->
           <div class="categories-wrapper" id="categoriesWrapper"></div>
+
+          <!-- Tax Filing Guidance (skat.dk & skatteetaten.no) -->
+          <div class="tax-guidance-section" id="taxGuidanceSection"></div>
 
           <p class="currency-footnote">
             Amounts are never combined across currencies. Each currency is kept separate for accurate tax reporting (e.g. NOK / DKK / EUR).
@@ -477,6 +480,22 @@
               <option value="GBP">GBP</option>
             </select>
           </div>
+          <button type="button" class="personalize-entry-btn" id="openPersonalizeBtn">
+            <span class="personalize-entry-left">
+              <span class="personalize-entry-icon" aria-hidden="true">
+                <svg class="ui-icon ui-icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>
+                </svg>
+              </span>
+              <span class="personalize-entry-copy">
+                <strong>Personalize</strong>
+                <span id="personalizeStatusSub">Set your tax rule &amp; filing plan</span>
+              </span>
+            </span>
+            <svg class="ui-icon ui-icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m9 18 6-6-6-6"/>
+            </svg>
+          </button>
           <div class="gemini-section">
             <div class="gemini-section-head">
               <span class="gemini-section-title">
@@ -556,13 +575,89 @@
       </div>
     </div>
 
+    <!-- Actual Receipt Viewer Modal -->
+    <div class="modal-backdrop is-hidden" id="receiptViewerBackdrop" aria-hidden="true">
+      <div class="modal-card modal-card-viewer" role="dialog" aria-modal="true" aria-labelledby="viewerTitle">
+        <div class="modal-header">
+          <div class="viewer-head-copy">
+            <h2 class="modal-title" id="viewerTitle">Receipt</h2>
+            <p class="viewer-sub" id="viewerSubtitle"></p>
+          </div>
+          <div class="viewer-head-actions">
+            <button type="button" class="soft-pill-btn viewer-pill-btn is-hidden" id="viewerOpenTabBtn">
+              <svg class="ui-icon ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+              </svg>
+              <span>Open</span>
+            </button>
+            <button type="button" class="soft-pill-btn viewer-pill-btn is-hidden" id="viewerDownloadBtn">
+              <svg class="ui-icon ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>
+              </svg>
+              <span>Download</span>
+            </button>
+            <button type="button" class="icon-close-btn" id="closeViewerBtn" aria-label="Close receipt viewer">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div class="viewer-body" id="viewerBody"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn-danger-ghost" id="viewerDeleteBtn">Delete</button>
+          <div class="modal-footer-right">
+            <button type="button" class="btn-secondary" id="viewerEditBtn">Edit details</button>
+            <button type="button" class="btn-primary" id="viewerDoneBtn">Done</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Personalize AI Tax Rule Chat Modal -->
+    <div class="modal-backdrop is-hidden" id="personalizeModalBackdrop" aria-hidden="true">
+      <div class="modal-card modal-card-chat" role="dialog" aria-modal="true" aria-labelledby="personalizeModalTitle">
+        <div class="modal-header">
+          <div class="viewer-head-copy">
+            <h2 class="modal-title" id="personalizeModalTitle">Personalize Tax Rule</h2>
+            <p class="viewer-sub" id="personalizeModalSub">Describe where you live, work, and split your time for skat.dk &amp; skatteetaten.no</p>
+          </div>
+          <button type="button" class="icon-close-btn" id="closePersonalizeModal" aria-label="Close personalize chat">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="personalize-chat-body" id="personalizeChatBody"></div>
+
+        <div class="personalize-composer">
+          <textarea
+            id="personalizeInput"
+            class="personalize-textarea"
+            rows="2"
+            placeholder="Describe your tax situation and goal..."
+          ></textarea>
+          <button type="button" class="primary-action-btn has-content" id="personalizeSendBtn" aria-label="Save tax rule and generate plan">
+            <svg class="icon-sm icon-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="12" y1="19" x2="12" y2="5" />
+              <polyline points="5 12 12 5 19 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- Subtle Toast Notification -->
     <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
   </div>
 
-  <script src="js/data.js?v=8"></script>
-  <script src="js/parser.js?v=8"></script>
-  <script src="js/gemini.js?v=8"></script>
-  <script src="js/app.js?v=8"></script>
+  <script src="js/data.js?v=9"></script>
+  <script src="js/files.js?v=9"></script>
+  <script src="js/parser.js?v=9"></script>
+  <script src="js/gemini.js?v=9"></script>
+  <script src="js/app.js?v=9"></script>
 </body>
 </html>

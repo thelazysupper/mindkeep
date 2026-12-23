@@ -288,6 +288,8 @@
       activeTaxYear: "2026",
       geminiApiKey: "",
       geminiModel: "gemini-4-hydrogen",
+      taxProfile: null,
+      personalizeMessages: [],
       receipts: createSampleReceipts(),
       messages: [],
     };
