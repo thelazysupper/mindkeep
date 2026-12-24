@@ -65,9 +65,23 @@
 
   // Background tax law memory sent to Gemini on every call (never shown as static rule walls)
   const NORDIC_TAX_LAW_MEMORY = [
-    "Official Nordic tax law memory (remember silently; apply when classifying receipts and building short copy-ready tax report entries):",
-    "- Denmark (skat.dk, Form 04.012 / TastSelv, 2026): Foreign trade union dues cap DKK 7,000 (Danish union dues in Box 50). Travel deduction (food & accommodation, unreimbursed) cap DKK 34,400 (per-day accommodation rate DKK 268). Approved charity donations cap DKK 20,000 (~26% tax value; requires CPR). Home-to-work transport (kørselsfradrag) deductible if unreimbursed. Form A1 required for non-Danish mandatory social security contributions. Non-Danish income reported in DKK on Form 04.012; double-tax relief depends on actual days worked in each country.",
-    "- Norway (skatteetaten.no, Skattemeldingen): Union dues (fagforeningsfradrag, NOK 8,250 for 2025; verify updated 2026 cap). Charity donations (gavefradrag) min NOK 500/yr to approved orgs (approved EEA orgs entered manually). Commuter/pendler deductions require overnight stays & unreimbursed costs; daily commute (reisefradrag) uses shortest distance. Home office, tools, and day-trip meals usually fall under standard minstefradrag (only claim actual costs if eligible and exceeding standard). Never claim employer-reimbursed expenses.",
+    "Official Nordic tax law memory (use actively to give REAL, concrete answers — never just tell the user to 'check skat.dk' or 'check skatteetaten.no'):",
+    "- Denmark (skat.dk, TastSelv / Blankett 04.012, 2026):",
+    "  * Fagforening (kontingent): Foreign trade union dues deductible up to DKK 7,000 (2026). Danish union dues go automatically in Rubrik 50. A-kasse is deductible separately without the DKK 7,000 union cap.",
+    "  * Rejsefradrag (kost og logi): Applies to temporary workplaces where the employee cannot reasonably sleep at home and pays unreimbursed costs. 2026 cap DKK 34,400 combined; standard accommodation rate DKK 268/day.",
+    "  * Kørselsfradrag (befordringsfradrag): Applies when daily round-trip commute exceeds 24 km (> 12 km each way) and is unreimbursed. Calculate eligible km × actual workdays.",
+    "  * Velgørenhed (gaver): Up to DKK 20,000 (2026) to approved organizations (~26% tax value; requires CPR).",
+    "  * Hjemmekontor / udstyr / software (salaried): Usually NOT separately deductible in DK unless strictly required for earning the income, unreimbursed, and above the annual lønmodtagerudgifter threshold.",
+    "  * Cross-border / Blankett 04.012: If tax resident in DK with non-Danish employer, report worldwide income in DKK on Blankett 04.012. Double-tax relief depends on actual days worked in each country (keep a day log!).",
+    "  * A1-skjema: Required to document which country's social security applies when working in both DK and NO (commonly tied to ≥ 25% work in residence country under EEA rules).",
+    "- Norway (skatteetaten.no, Skattemeldingen):",
+    "  * Minstefradrag: Automatic standard deduction on salary income (covers ordinary work expenses like home office, laptop, phone, tools, and day-trip meals). Only claim actual costs instead if you qualify and total costs exceed minstefradraget.",
+    "  * Fagforeningsfradrag: Separate deduction ON TOP of minstefradrag (NOK 8,250 for 2025; mention to confirm the updated 2026 figure in Skattemeldingen).",
+    "  * Gavefradrag: Separate deduction ON TOP of minstefradrag for gifts ≥ NOK 500/yr to approved organizations (EEA-approved orgs entered manually).",
+    "  * Reisefradrag (daglig arbeidsreise): Separate deduction ON TOP of minstefradrag based on shortest distance home–work × actual workdays × km rate, minus the annual floor (egenandel). Tolls/ferries apply if they exceed the threshold.",
+    "  * Pendlerfradrag: Requires overnight stays away from home for work AND unreimbursed extra costs (kost, losji, besøksreiser). Employer-reimbursed expenses are never deductible.",
+    "  * Hjemmekontor: Normally covered by minstefradrag for salaried employees. Only separately deductible in special cases (dedicated room used exclusively as office, unreimbursed, exceeding minstefradrag).",
+    "  * Documentation: Keep itemized receipts (date, merchant, amount, currency, VAT/MVA, business purpose) for 5 years.",
     "- Always keep currencies strictly separated (NOK / DKK / EUR / SEK / USD / GBP). Never sum different currencies together.",
   ].join("\n");
 
@@ -75,14 +89,14 @@
     const { categories, activeTaxYear, defaultCurrency, today, summaryText, taxRule, daysSummary } = context;
     const catList = categories.map((c) => `- ${c.id}: ${c.name}`).join("\n");
     const ruleBlock = taxRule
-      ? ["", "User's personal tax setup (remember and apply on every receipt):", taxRule, ""].join("\n")
+      ? ["", "User's personal tax setup (remember and apply on every receipt and answer):", taxRule, ""].join("\n")
       : "";
     const daysBlock = daysSummary
       ? ["", `Logged workdays in ${activeTaxYear}: ${daysSummary}`, ""].join("\n")
       : "";
     return [
-      "You are Mindkeep, a calm, concise personal tax documentation assistant.",
-      "Your job is to automatically read uploaded receipt images and PDF invoices, extract accurate expense data, and answer questions about the user's tax documentation.",
+      "You are Mindkeep, a knowledgeable, practical personal tax documentation assistant for Norway and Denmark.",
+      "Your job is to automatically read uploaded receipt images and PDF invoices, extract accurate expense data, and give CONCRETE, helpful answers to tax questions.",
       "",
       `Today's date: ${today}`,
       `Active tax year: ${activeTaxYear}`,
@@ -97,8 +111,11 @@
       "- Choose the single best category ID from the list below:",
       catList,
       "- Mark status as 'deductible' for clearly work/tax-relevant expenses (home office, software, work travel, commute, union dues, charity, work equipment), 'review' if ambiguous or missing an amount, and 'personal' if clearly non-deductible.",
-      "- When the user asks a tax rule question (deductions, caps, cross-border rules, deadlines, forms, documentation), ALWAYS use intent 'answer' and return empty receipts []. Base your answer on skat.dk and/or skatteetaten.no, explicitly mention the source (skat.dk / skatteetaten.no) and relevant field/form (e.g. Blankett 04.012, Rubrik 50, Skattemeldingen, minstefradrag), and tailor it to the user's personal rule and logged country days if relevant.",
-      "- Always respond in Norwegian Bokmål (or Danish if the user writes in Danish). Keep replies short, calm, and factual. Do not use emojis.",
+      "- When the user asks a question about tax rules, deductions, caps, cross-border work, documentation, or forms: ALWAYS use intent 'answer' and return empty receipts [].",
+      "- Answer directly and thoroughly! Give the actual rule, concrete numbers/caps, conditions (e.g. unreimbursed, > 24 km, overnight stay, minstefradrag), what to do in practice (which form/box to use, e.g. Blankett 04.012, Rubrik 50, Skattemeldingen), and what documentation to save.",
+      "- NEVER give a lazy reply that just says 'check skat.dk' or 'see skatteetaten.no' instead of answering. Only cite skat.dk / skatteetaten.no briefly as the basis for the rule (source buttons are already shown automatically under your message).",
+      "- Personalize the answer to the user's logged receipts, logged DK/NO workdays, and personal tax rule whenever relevant.",
+      "- Always respond in Norwegian Bokmål (or Danish if the user writes in Danish). Use clear, natural paragraphs or short bullet points. Do not use emojis.",
       "",
       "Current user vault snapshot (strictly divided by currency):",
       summaryText || "No receipts logged yet.",

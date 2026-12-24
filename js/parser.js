@@ -270,24 +270,39 @@
       }
     };
 
-    if (/fagforening|union|rubrik\s*50|kontingent/.test(q)) {
-      lines.push("<strong>Danmark (skat.dk):</strong> Utenlandsk fagforeningskontingent har tak på <strong>DKK 7 000</strong> (2026). Dansk fagforening føres i <strong>Rubrik 50</strong>.");
-      lines.push("<strong>Norge (skatteetaten.no):</strong> Fagforeningsfradrag hadde tak på <strong>NOK 8 250</strong> (2025; sjekk oppdatert sats for 2026 i Skattemeldingen).");
+    if (/fagforening|a-kasse|union|rubrik\s*50|kontingent/.test(q)) {
+      lines.push("<strong>Ja, du kan få fradrag for fagforening – i begge land dersom du har skatteplikt der:</strong>");
+      lines.push("<strong>Danmark:</strong> Utenlandsk fagforeningskontingent trekkes fra opptil <strong>DKK 7 000</strong> i 2026. Dansk fagforening føres automatisk i <strong>Rubrik 50</strong>. <em>A-kasse</em> er fradragsberettiget ved siden av og inngår ikke i taket på DKK 7 000.");
+      lines.push("<strong>Norge:</strong> Fagforeningsfradrag gis <strong>i tillegg til minstefradraget</strong> (tak <strong>NOK 8 250</strong> for 2025; kontroller oppdatert 2026-sats når Skattemeldingen åpner).");
+      lines.push("<strong>Slik gjør du det:</strong> Ta vare på årsoppgave/kvittering som viser navn på fagforening, beløp i original valuta og betalingsår. Du får ikke fradrag for kontingent som arbeidsgiver har betalt.");
       addSkat();
       addSkatteetaten();
-    } else if (/reise|rejse|pendler|kørsel|transport|tog|fly|hotell|hotel|overnat|diett|mat/.test(q)) {
-      lines.push("<strong>Danmark (skat.dk):</strong> <em>Rejsefradrag</em> (kost og losji, ikke refundert) har tak på <strong>DKK 34 400</strong> i 2026 (losjisats DKK 268/døgn). <em>Kørselsfradrag</em> gjelder arbeidsreise som ikke dekkes av arbeidsgiver.");
-      lines.push("<strong>Norge (skatteetaten.no):</strong> <em>Pendlerfradrag</em> krever overnatting og udekkede kostnader. Daglig reise (<em>reisefradrag</em>) beregnes etter korteste strekning.");
+    } else if (/kørsel|befordring|daglig.*reise|avstand|km/.test(q)) {
+      lines.push("<strong>Fradrag for daglig arbeidsreise (kørselsfradrag / reisefradrag):</strong>");
+      lines.push("<strong>Danmark:</strong> Du får <em>kørselsfradrag</em> når daglig tur/retur er over <strong>24 km</strong> (over 12 km hver vei) og arbeidsgiver ikke dekker reisen. Du fører faktisk antall arbeidsdager × km i TastSelv.");
+      lines.push("<strong>Norge:</strong> <em>Reisefradrag</em> gis i tillegg til minstefradraget og beregnes etter <strong>korteste strekning</strong> mellom hjem og fast arbeidssted × antall arbeidsdager × km-sats, minus en årlig egenandel. Bom og ferge kan komme i tillegg hvis de overstiger grensen.");
+      lines.push("<strong>Viktig:</strong> Hjemmekontordager teller ikke som arbeidsreise. Bruk fanen <strong>Dager</strong> her i Mindkeep for å dokumentere faktiske arbeidsdager.");
+      addSkat();
+      addSkatteetaten();
+    } else if (/reise|rejse|pendler|transport|tog|fly|hotell|hotel|overnat|diett|mat/.test(q)) {
+      lines.push("<strong>Slik fungerer reise- og pendlerfradrag:</strong>");
+      lines.push("<strong>Danmark:</strong> <em>Rejsefradrag</em> (kost og losji) krever et midlertidig arbeidssted der du ikke kan overnatte hjemme, og at du betaler utgiftene selv. Samlet tak i 2026 er <strong>DKK 34 400</strong>, med standardsats for losji på <strong>DKK 268/døgn</strong>.");
+      lines.push("<strong>Norge:</strong> <em>Pendlerfradrag</em> krever at du <strong>overnatter borte fra hjemmet</strong> på grunn av arbeid og har udekkede merkostnader til kost, losji eller besøksreiser. Dagsreiser uten overnatting gir normalt ikke ekstra kostfradrag.");
+      lines.push("<strong>Dokumentasjon:</strong> Ta vare på billetter/hotellfaktura med dato, sted og beløp, og legg inn reisedagene i fanen <strong>Dager</strong>. Utgifter refundert av arbeidsgiver gir aldri fradrag.");
       addSkat();
       addSkatteetaten();
     } else if (/gave|velgørenhed|veldedighet|donasjon|charity/.test(q)) {
-      lines.push("<strong>Danmark (skat.dk):</strong> Godkjent <em>velgørenhed</em> gir fradrag opptil <strong>DKK 20 000</strong> (ca. 26 % skatteverdi; krever CPR).");
-      lines.push("<strong>Norge (skatteetaten.no):</strong> <em>Gavefradrag</em> krever minst <strong>NOK 500/år</strong> til godkjente organisasjoner (godkjente EØS-organisasjoner føres manuelt).");
+      lines.push("<strong>Slik får du fradrag for gaver til veldedighet:</strong>");
+      lines.push("<strong>Danmark:</strong> Opptil <strong>DKK 20 000</strong> i 2026 (skatteverdi ca. 26 %). Organisasjonen må være godkjent og ha ditt <strong>CPR-nummer</strong> for automatisk innrapportering.");
+      lines.push("<strong>Norge:</strong> Minimum <strong>NOK 500 per år</strong> til godkjente organisasjoner, og fradraget kommer <strong>i tillegg til minstefradraget</strong>. Gaver til godkjente EØS-organisasjoner må normalt føres manuelt i Skattemeldingen.");
+      lines.push("<strong>Slik gjør du det:</strong> Lagre kvittering eller årsoppgave med organisasjonens navn, dato og beløp for å dokumentere manuell føring.");
       addSkat();
       addSkatteetaten();
-    } else if (/hjemmekontor|utstyr|programvare|software|verktøy|minstefradrag|home office/.test(q)) {
-      lines.push("<strong>Norge (skatteetaten.no):</strong> Hjemmekontor, utstyr og programvare inngår normalt i standard <em>minstefradrag</em>. Du fører bare faktiske kostnader hvis du har rett til det og de overstiger minstefradraget.");
-      lines.push("<strong>Danmark (skat.dk):</strong> Kun udekkede, nødvendige arbeidsutgifter kan vurderes; utgifter som arbeidsgiver refunderer gir ikke fradrag.");
+    } else if (/hjemmekontor|utstyr|programvare|software|verktøy|pc|laptop|telefon|internett|minstefradrag|home office/.test(q)) {
+      lines.push("<strong>Kort svar: Som vanlig ansatt får du som regel IKKE ekstra fradrag for hjemmekontor, PC eller programvare.</strong>");
+      lines.push("<strong>Norge:</strong> Slike utgifter er allerede dekket av det automatiske <em>minstefradraget</em> i lønnen. Du kan bare kreve faktiske kostnader hvis du har rett til fradraget <strong>og</strong> de samlede arbeidsutgiftene overstiger hele minstefradraget – noe som er sjeldent for lønnstakere.");
+      lines.push("<strong>Danmark:</strong> For lønnstakere er hjemmekontor og utstyr normalt ikke fradragsberettiget med mindre utgiften er strengt nødvendig for å tjene inntekten, ikke dekket av arbeidsgiver, og overstiger årlig minstegrense for <em>lønmodtagerudgifter</em>.");
+      lines.push("<strong>Hva du bør gjøre:</strong> Be heller arbeidsgiver dekke utstyret direkte (eller refundere det mot kvittering), og lagre likevel fakturaene i Mindkeep hvis du vil dokumentere kostnadene.");
       addSkatteetaten();
       addSkat();
     } else if (/a1|trygd|social security|dobbeltbeskat|04\.012|tastselv|dager|dag|fordeling|70|30/.test(q)) {
@@ -303,16 +318,23 @@
       if (total > 0) {
         const dkPct = Math.round((dk / total) * 100);
         const noPct = 100 - dkPct;
-        lines.push(`<strong>Dine registrerte dager (${activeTaxYear}):</strong> ${dk} dager DK (${dkPct} %) · ${no} dager NO (${noPct} %).`);
+        lines.push(`<strong>Din registrerte fordeling i ${activeTaxYear}:</strong> ${dk} dager DK (${dkPct} %) og ${no} dager NO (${noPct} %).`);
       }
-      lines.push("<strong>Danmark (skat.dk):</strong> Ikke-dansk inntekt rapporteres i DKK på <strong>Blankett 04.012</strong> i TastSelv. Unntak/nedsettelse for dobbeltbeskatning avhenger av faktiske arbeidsdager i hvert land.");
-      lines.push("<strong>Trygd (A1):</strong> For ikke-dansk lovpålagt trygd/social security kreves <strong>A1-skjema</strong>.");
+      lines.push("<strong>Unngå dobbeltbeskatning:</strong> Bor du i Danmark og jobber for norsk arbeidsgiver, skal du rapportere hele inntekten i DKK på <strong>Blankett 04.012</strong> i TastSelv. Fordelingen av <strong>faktiske arbeidsdager</strong> mellom Danmark og Norge avgjør hvor stor del som beskattes i hvert land og hvor mye kredit/nedsettelse du får.");
+      lines.push("<strong>Trygd og A1-skjema:</strong> Når du arbeider i to EØS-land, må du ha et <strong>A1-skjema</strong> for å avklare hvilket lands trygdeavgift du tilhører (som hovedregel bostedslandet dersom minst 25 % av arbeidet utføres der).");
+      lines.push("<strong>Slik gjør du det:</strong> Logg alle arbeidsdager i fanen <strong>Dager</strong> og lagre lønnsslipper, reisebilag og A1-vedtak samlet.");
+      addSkat();
+      addSkatteetaten();
+    } else if (/kvittering|dokumentasjon|lagre|bevis|mva|moms|år/.test(q)) {
+      lines.push("<strong>Dette må stå på en gyldig skattekvittering:</strong> Dato, selgers navn, hva kjøpet gjelder (formål), sluttbeløp inkl. MVA/moms og valuta.");
+      lines.push("<strong>Oppbevaring:</strong> Ta vare på originalbilag (PDF eller tydelig bilde) i minst <strong>5 år</strong> etter inntektsåret i tilfelle kontroll. Mindkeep lagrer filene lokalt i arkivet og skiller alltid NOK, DKK og EUR.");
       addSkat();
       addSkatteetaten();
     } else {
-      lines.push("<strong>skat.dk (2026):</strong> Blankett 04.012 for utenlandsk inntekt · Fagforening opptil DKK 7 000 (dansk i Rubrik 50) · Rejsefradrag opptil DKK 34 400 · Velgørenhed opptil DKK 20 000 · A1 for utenlandsk trygd.");
-      lines.push("<strong>skatteetaten.no:</strong> Fagforeningsfradrag (NOK 8 250 for 2025) · Gavefradrag fra NOK 500/år · Reisefradrag / pendler ved udekkede kostnader · Hjemmekontor/utstyr inngår normalt i minstefradrag.");
-      lines.push("Spør meg gjerne konkret om f.eks. <em>fagforening</em>, <em>reise/pendler</em>, <em>hjemmekontor</em>, <em>gavefradrag</em> eller <em>dobbeltbeskatning / A1</em>. Legg inn Gemini API-nøkkel i Innstillinger for dypere personlige svar.");
+      lines.push("<strong>De viktigste fradragene som faktisk gir penger tilbake:</strong>");
+      lines.push("<strong>Danmark (2026):</strong> Fagforening (utenlandsk) opptil <strong>DKK 7 000</strong> · A-kasse (uten tak) · Rejsefradrag opptil <strong>DKK 34 400</strong> (losjisats DKK 268/døgn) · Kørselsfradrag ved over 24 km tur/retur · Velgørenhed opptil <strong>DKK 20 000</strong> (ca. 26 % verdi).");
+      lines.push("<strong>Norge:</strong> Fagforeningsfradrag (NOK 8 250 for 2025) · Gavefradrag fra NOK 500/år · Reisefradrag/pendler ved udekkede kostnader. Alt dette kommer <strong>i tillegg til minstefradraget</strong>, mens hjemmekontor og vanlig utstyr normalt allerede inngår i minstefradraget.");
+      lines.push("Still gjerne et konkret spørsmål om <em>fagforening / a-kasse</em>, <em>kørselsfradrag</em>, <em>pendler / reise</em>, <em>hjemmekontor / utstyr</em>, <em>gavefradrag</em> eller <em>dobbeltbeskatning / A1</em>.");
       addSkat();
       addSkatteetaten();
     }
