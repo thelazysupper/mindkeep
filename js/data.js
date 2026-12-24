@@ -346,6 +346,7 @@
       personalizeMessages: [],
       countryDays: createSampleCountryDays(),
       receipts: createSampleReceipts(),
+      payslips: [],
       messages: [],
     };
   }
@@ -360,6 +361,7 @@
         ...parsed,
         countryDays: parsed.countryDays && typeof parsed.countryDays === "object" ? parsed.countryDays : createSampleCountryDays(),
         receipts: Array.isArray(parsed.receipts) ? parsed.receipts : createSampleReceipts(),
+        payslips: Array.isArray(parsed.payslips) ? parsed.payslips : [],
         messages: Array.isArray(parsed.messages) ? parsed.messages : [],
       };
     } catch {
@@ -433,6 +435,52 @@
       });
   }
 
+  /**
+   * Computes strictly divided payslip totals (gross, taxWithheld, net) per currency.
+   */
+  function groupPayslipsByCurrency(payslips) {
+    const map = new Map();
+    for (const p of payslips || []) {
+      const cur = (p.currency || "NOK").toUpperCase();
+      if (!map.has(cur)) {
+        map.set(cur, {
+          currency: cur,
+          gross: 0,
+          taxWithheld: 0,
+          net: 0,
+          socialSecurity: 0,
+          pensionEmployee: 0,
+          count: 0,
+          items: [],
+        });
+      }
+      const b = map.get(cur);
+      b.gross += Number(p.gross) || 0;
+      b.taxWithheld += Number(p.taxWithheld) || 0;
+      b.net += Number(p.net) || 0;
+      b.socialSecurity += Number(p.socialSecurity) || 0;
+      b.pensionEmployee += Number(p.pensionEmployee) || 0;
+      b.count += 1;
+      b.items.push(p);
+    }
+
+    const preferredOrder = ["NOK", "DKK", "EUR", "SEK", "USD", "GBP"];
+    return Array.from(map.values())
+      .map((b) => ({
+        ...b,
+        effectiveTaxRate: b.gross > 0 ? Math.round((b.taxWithheld / b.gross) * 1000) / 10 : 0,
+        items: b.items.sort((a, b2) => (b2.period || b2.date || "").localeCompare(a.period || a.date || "")),
+      }))
+      .sort((a, b) => {
+        const ai = preferredOrder.indexOf(a.currency);
+        const bi = preferredOrder.indexOf(b.currency);
+        if (ai !== -1 && bi !== -1) return ai - bi;
+        if (ai !== -1) return -1;
+        if (bi !== -1) return 1;
+        return a.currency.localeCompare(b.currency);
+      });
+  }
+
   global.MindkeepData = {
     STORAGE_KEY,
     CURRENCIES,
@@ -451,5 +499,6 @@
     loadState,
     saveState,
     groupByCurrency,
+    groupPayslipsByCurrency,
   };
 })(window);

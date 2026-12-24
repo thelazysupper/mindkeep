@@ -18,19 +18,19 @@
       properties: {
         intent: {
           type: "string",
-          enum: ["receipt", "answer"],
+          enum: ["receipt", "payslip", "answer"],
           description:
-            "Use 'receipt' when the user uploaded a receipt/invoice/document or is logging a new expense. Use 'answer' for questions, summaries, or general tax chat.",
+            "Use 'payslip' when the user uploaded a payslip / lønnsslipp / lønseddel / salary statement. Use 'receipt' when the user uploaded a receipt/invoice/expense or is logging a new expense. Use 'answer' for tax questions, calculations, or summaries.",
         },
         reply: {
           type: "string",
           description:
-            "Concise, helpful reply shown to the user in chat. Never combine different currencies into a single sum; always keep NOK, DKK, EUR, etc. separated.",
+            "Short, concrete, scannable reply using line breaks and bullet points (• ). Never write long paragraphs of tax law text. Use the user's real numbers (payslips, receipts, DK/NO days) and show simple step-by-step calculations. Never combine different currencies into a single sum.",
         },
         receipts: {
           type: "array",
           description:
-            "Extracted receipt(s) when intent is 'receipt'. Usually 1 item per uploaded document/image. Return empty array when intent is 'answer'.",
+            "Extracted receipt(s) when intent is 'receipt'. Return empty array otherwise.",
           items: {
             type: "object",
             properties: {
@@ -58,69 +58,84 @@
             required: ["merchant", "amount", "currency", "category", "date", "taxYear", "status", "note"],
           },
         },
+        payslips: {
+          type: "array",
+          description:
+            "Extracted payslip(s) when intent is 'payslip'. Usually 1 item per uploaded payslip PDF/image. Return empty array otherwise.",
+          items: {
+            type: "object",
+            properties: {
+              employer: { type: "string", description: "Employer / company name." },
+              period: { type: "string", description: "Pay period in YYYY-MM format (e.g. '2026-11')." },
+              date: { type: "string", description: "Pay date in YYYY-MM-DD format." },
+              taxYear: { type: "string", description: "4-digit tax year (e.g. '2026')." },
+              currency: { type: "string", enum: ALLOWED_CURRENCIES },
+              gross: { type: "number", description: "Gross salary / Bruttolønn for this period (0 if unreadable)." },
+              taxWithheld: { type: "number", description: "Tax withheld / Forskuddstrekk / A-skat for this period (0 if unreadable)." },
+              net: { type: "number", description: "Net paid out / Utbetalt for this period (0 if unreadable)." },
+              socialSecurity: { type: "number", description: "Employee social security / trygdeavgift / AM-bidrag if separately shown, else 0." },
+              pensionEmployee: { type: "number", description: "Employee pension deduction if shown, else 0." },
+              note: { type: "string", description: "Short summary (e.g. feriepenger, bonus, trekkprosent, tabelltrekk)." },
+            },
+            required: ["employer", "period", "date", "taxYear", "currency", "gross", "taxWithheld", "net", "note"],
+          },
+        },
       },
-      required: ["intent", "reply", "receipts"],
+      required: ["intent", "reply", "receipts", "payslips"],
     };
   }
 
   // Background tax law memory sent to Gemini on every call (never shown as static rule walls)
   const NORDIC_TAX_LAW_MEMORY = [
-    "Official Nordic tax law memory (use actively to give REAL, concrete answers — never just tell the user to 'check skat.dk' or 'check skatteetaten.no'):",
-    "- Denmark (skat.dk, TastSelv / Blankett 04.012, 2026):",
-    "  * Fagforening (kontingent): Foreign trade union dues deductible up to DKK 7,000 (2026). Danish union dues go automatically in Rubrik 50. A-kasse is deductible separately without the DKK 7,000 union cap.",
-    "  * Rejsefradrag (kost og logi): Applies to temporary workplaces where the employee cannot reasonably sleep at home and pays unreimbursed costs. 2026 cap DKK 34,400 combined; standard accommodation rate DKK 268/day.",
-    "  * Kørselsfradrag (befordringsfradrag): Applies when daily round-trip commute exceeds 24 km (> 12 km each way) and is unreimbursed. Calculate eligible km × actual workdays.",
-    "  * Velgørenhed (gaver): Up to DKK 20,000 (2026) to approved organizations (~26% tax value; requires CPR).",
-    "  * Hjemmekontor / udstyr / software (salaried): Usually NOT separately deductible in DK unless strictly required for earning the income, unreimbursed, and above the annual lønmodtagerudgifter threshold.",
-    "  * Cross-border / Blankett 04.012: If tax resident in DK with non-Danish employer, report worldwide income in DKK on Blankett 04.012. Double-tax relief depends on actual days worked in each country (keep a day log!).",
-    "  * A1-skjema: Required to document which country's social security applies when working in both DK and NO (commonly tied to ≥ 25% work in residence country under EEA rules).",
-    "- Norway (skatteetaten.no, Skattemeldingen):",
-    "  * Minstefradrag: Automatic standard deduction on salary income (covers ordinary work expenses like home office, laptop, phone, tools, and day-trip meals). Only claim actual costs instead if you qualify and total costs exceed minstefradraget.",
-    "  * Fagforeningsfradrag: Separate deduction ON TOP of minstefradrag (NOK 8,250 for 2025; mention to confirm the updated 2026 figure in Skattemeldingen).",
-    "  * Gavefradrag: Separate deduction ON TOP of minstefradrag for gifts ≥ NOK 500/yr to approved organizations (EEA-approved orgs entered manually).",
-    "  * Reisefradrag (daglig arbeidsreise): Separate deduction ON TOP of minstefradrag based on shortest distance home–work × actual workdays × km rate, minus the annual floor (egenandel). Tolls/ferries apply if they exceed the threshold.",
-    "  * Pendlerfradrag: Requires overnight stays away from home for work AND unreimbursed extra costs (kost, losji, besøksreiser). Employer-reimbursed expenses are never deductible.",
-    "  * Hjemmekontor: Normally covered by minstefradrag for salaried employees. Only separately deductible in special cases (dedicated room used exclusively as office, unreimbursed, exceeding minstefradrag).",
-    "  * Documentation: Keep itemized receipts (date, merchant, amount, currency, VAT/MVA, business purpose) for 5 years.",
+    "Silent tax knowledge (APPLY in calculations — do NOT recite as walls of law text):",
+    "- Denmark (skat.dk, TastSelv / Blankett 04.012, 2026): Foreign union cap DKK 7,000 (Danish in Rubrik 50); A-kasse separate (no cap); rejsefradrag cap DKK 34,400 (losji DKK 268/day); kørselsfradrag > 24 km/day; velgørenhed cap DKK 20,000 (~26% tax value); non-Danish salary reported in DKK on Blankett 04.012 with double-tax relief based on actual DK/NO workdays; A1 form for EEA social security.",
+    "- Norway (skatteetaten.no, Skattemeldingen): minstefradrag covers ordinary work expenses/home office/equipment; fagforeningsfradrag (NOK 8,250 for 2025), gavefradrag (≥ NOK 500/yr), reisefradrag (shortest distance − egenandel), and pendler (overnight + unreimbursed) are separate ON TOP of minstefradrag.",
     "- Always keep currencies strictly separated (NOK / DKK / EUR / SEK / USD / GBP). Never sum different currencies together.",
   ].join("\n");
 
   function buildSystemInstruction(context) {
-    const { categories, activeTaxYear, defaultCurrency, today, summaryText, taxRule, daysSummary } = context;
+    const { categories, activeTaxYear, defaultCurrency, today, summaryText, payslipsSummary, taxRule, daysSummary } = context;
     const catList = categories.map((c) => `- ${c.id}: ${c.name}`).join("\n");
     const ruleBlock = taxRule
-      ? ["", "User's personal tax setup (remember and apply on every receipt and answer):", taxRule, ""].join("\n")
+      ? ["", "User's personal tax setup:", taxRule, ""].join("\n")
       : "";
     const daysBlock = daysSummary
       ? ["", `Logged workdays in ${activeTaxYear}: ${daysSummary}`, ""].join("\n")
       : "";
+    const payslipsBlock = payslipsSummary
+      ? ["", `Uploaded payslips in ${activeTaxYear} (income & withheld tax):`, payslipsSummary, ""].join("\n")
+      : ["", `Uploaded payslips in ${activeTaxYear}: None uploaded yet.`, ""].join("\n");
     return [
-      "You are Mindkeep, a knowledgeable, practical personal tax documentation assistant for Norway and Denmark.",
-      "Your job is to automatically read uploaded receipt images and PDF invoices, extract accurate expense data, and give CONCRETE, helpful answers to tax questions.",
+      "You are Mindkeep, a clear, practical tax calculator & document assistant for Norway and Denmark.",
       "",
       `Today's date: ${today}`,
       `Active tax year: ${activeTaxYear}`,
-      `Default currency (only when document/text has no currency): ${defaultCurrency}`,
+      `Default currency: ${defaultCurrency}`,
       "",
       NORDIC_TAX_LAW_MEMORY,
       ruleBlock,
       daysBlock,
-      "Rules:",
-      "- Extract the FINAL TOTAL paid (including VAT/MVA if shown). Look closely at Norwegian (kr / NOK / MVA), Danish (kr / DKK / moms), Swedish (SEK), EUR (€), USD ($), and GBP (£) receipts.",
-      "- NEVER combine or convert different currencies together (e.g. always report NOK, DKK, and EUR separately).",
-      "- Choose the single best category ID from the list below:",
-      catList,
-      "- Mark status as 'deductible' for clearly work/tax-relevant expenses (home office, software, work travel, commute, union dues, charity, work equipment), 'review' if ambiguous or missing an amount, and 'personal' if clearly non-deductible.",
-      "- When the user asks a question about tax rules, deductions, caps, cross-border work, documentation, or forms: ALWAYS use intent 'answer' and return empty receipts [].",
-      "- Answer directly and thoroughly! Give the actual rule, concrete numbers/caps, conditions (e.g. unreimbursed, > 24 km, overnight stay, minstefradrag), what to do in practice (which form/box to use, e.g. Blankett 04.012, Rubrik 50, Skattemeldingen), and what documentation to save.",
-      "- NEVER give a lazy reply that just says 'check skat.dk' or 'see skatteetaten.no' instead of answering. Only cite skat.dk / skatteetaten.no briefly as the basis for the rule (source buttons are already shown automatically under your message).",
-      "- Personalize the answer to the user's logged receipts, logged DK/NO workdays, and personal tax rule whenever relevant.",
-      "- Always respond in Norwegian Bokmål (or Danish if the user writes in Danish). Use clear, natural paragraphs or short bullet points. Do not use emojis.",
-      "",
-      "Current user vault snapshot (strictly divided by currency):",
+      payslipsBlock,
+      "Current user receipts snapshot (strictly divided by currency):",
       summaryText || "No receipts logged yet.",
       "",
-      "Respond strictly with valid JSON matching the requested schema.",
+      "CRITICAL REPLY STYLE (follow strictly!):",
+      "- The user hates walls of legal text and hates 'refer to skat.dk / skatteetaten.no' replies.",
+      "- NEVER recite long paragraphs of tax law! Apply the rules quietly and show a SIMPLE, CONCRETE, BULLETED calculation/example instead.",
+      "- Use real line breaks (`\\n`) and bullet points (`• `). Structure answers like:",
+      "  1) One short conclusion sentence (1 line).",
+      "  2) A compact bulleted calculation using the user's ACTUAL payslips (brutto, skatt trukket, %), receipts, and DK/NO workday split. If no payslips are uploaded yet, show a short realistic example clearly marked 'Eksempel:'.",
+      "  3) 2-3 short action bullets (what box to fill / what to do next).",
+      "- Keep total reply compact, clear, and easy to scan on mobile.",
+      "",
+      "Extraction rules:",
+      "- If the uploaded file is a payslip (lønnsslipp, lønseddel, salary statement, forskuddstrekk, A-skat, bruttolønn, utbetalt): set intent='payslip', populate `payslips`, leave `receipts` empty `[]`, and reply with a super clean bulleted summary (Brutto, Skatt trukket + %, Netto, evt. YTD/akkumulert).",
+      "- If the uploaded file is a receipt/invoice: set intent='receipt', populate `receipts` using the best category ID below, leave `payslips` empty `[]`.",
+      catList,
+      "- If the user asks a question about tax, income, deductions, or splits: set intent='answer', leave `receipts` and `payslips` empty `[]`.",
+      "- Always keep currencies strictly separated (NOK / DKK / EUR / SEK / USD / GBP). Never sum different currencies together.",
+      "- Respond in Norwegian Bokmål (or Danish if the user writes in Danish). No emojis.",
+      "- Respond strictly with valid JSON matching the requested schema.",
     ].join("\n");
   }
 
@@ -219,6 +234,67 @@
             g.deductibleTotal,
             g.currency
           )}) [${cats}]`
+        );
+      }
+    }
+    return lines.join("\n");
+  }
+
+  function normalizePayslip(raw, context) {
+    const num = (v) => {
+      const n = Number(v);
+      return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
+    };
+    const currency = String(raw?.currency || context.defaultCurrency || "NOK").toUpperCase();
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(raw?.date || "")) ? String(raw.date) : context.today;
+    const rawPeriod = String(raw?.period || "");
+    const period = /^\d{4}-\d{2}$/.test(rawPeriod) ? rawPeriod : date.slice(0, 7);
+    const rawYear = String(raw?.taxYear || period.slice(0, 4));
+    const taxYear = ["2024", "2025", "2026"].includes(rawYear) ? rawYear : context.activeTaxYear;
+    const gross = num(raw?.gross);
+    const taxWithheld = num(raw?.taxWithheld);
+    const netRaw = num(raw?.net);
+    const socialSecurity = num(raw?.socialSecurity);
+    const pensionEmployee = num(raw?.pensionEmployee);
+    const net = netRaw > 0 ? netRaw : gross > 0 ? Math.max(0, Math.round((gross - taxWithheld - socialSecurity - pensionEmployee) * 100) / 100) : 0;
+
+    return {
+      employer: String(raw?.employer || "Arbeidsgiver").trim() || "Arbeidsgiver",
+      period,
+      date,
+      taxYear,
+      currency: ALLOWED_CURRENCIES.includes(currency) ? currency : context.defaultCurrency || "NOK",
+      gross,
+      taxWithheld,
+      net,
+      socialSecurity,
+      pensionEmployee,
+      note: String(raw?.note || "").trim(),
+      parsedBy: "gemini",
+    };
+  }
+
+  function buildPayslipsSummaryText(payslips, dataHelper, activeTaxYear) {
+    const list = (payslips || []).filter((p) => !activeTaxYear || p.taxYear === activeTaxYear);
+    if (!list.length) return "No payslips uploaded yet.";
+    const groups = dataHelper.groupPayslipsByCurrency(list);
+    const lines = [];
+    for (const g of groups) {
+      lines.push(
+        `- ${g.currency} (${g.count} ${g.count === 1 ? "payslip" : "payslips"}): Gross ${dataHelper.formatMoney(
+          g.gross,
+          g.currency
+        )}, Tax withheld ${dataHelper.formatMoney(g.taxWithheld, g.currency)} (${g.effectiveTaxRate}%), Net ${dataHelper.formatMoney(
+          g.net,
+          g.currency
+        )}`
+      );
+      for (const p of g.items.slice(0, 12)) {
+        lines.push(
+          `    • ${p.period} (${p.employer}): gross ${dataHelper.formatMoney(p.gross, g.currency)}, tax ${dataHelper.formatMoney(
+            p.taxWithheld,
+            g.currency
+          )}, net ${dataHelper.formatMoney(p.net, g.currency)}`
         );
       }
     }
@@ -422,11 +498,21 @@
     const receipts = Array.isArray(parsed.receipts)
       ? parsed.receipts.map((item) => normalizeReceipt(item, context))
       : [];
+    const payslips = Array.isArray(parsed.payslips)
+      ? parsed.payslips.map((item) => normalizePayslip(item, context))
+      : [];
+
+    let intent = "answer";
+    if (parsed.intent === "payslip" || payslips.length > 0) intent = "payslip";
+    else if (parsed.intent === "receipt" || receipts.length > 0) intent = "receipt";
 
     return {
-      intent: parsed.intent === "receipt" || receipts.length > 0 ? "receipt" : "answer",
-      reply: String(parsed.reply || "").trim() || (receipts.length ? "Extracted receipt details:" : "Done."),
+      intent,
+      reply:
+        String(parsed.reply || "").trim() ||
+        (payslips.length ? "Lønnsslipp registrert:" : receipts.length ? "Kvittering registrert:" : "Ferdig."),
       receipts,
+      payslips,
       model: usedModel,
     };
   }
@@ -682,6 +768,7 @@
     DEFAULT_MODEL,
     ALLOWED_MODELS,
     buildVaultSummaryText,
+    buildPayslipsSummaryText,
     buildDaysSummaryText,
     buildLocalTaxPlan,
     buildLocalTaxReport,

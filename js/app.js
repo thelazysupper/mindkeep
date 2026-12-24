@@ -88,6 +88,8 @@
     currencyFilters: $("currencyFilters"),
     deductibleToggle: $("deductibleToggle"),
     currencyTotalsGrid: $("currencyTotalsGrid"),
+    payslipsSection: $("payslipsSection"),
+    payslipFileInput: $("payslipFileInput"),
     categoriesWrapper: $("categoriesWrapper"),
     taxGuidanceSection: $("taxGuidanceSection"),
 
@@ -921,6 +923,47 @@
     `;
   }
 
+  function renderPayslipCardHtml(p) {
+    const pct = p.gross > 0 ? Math.round((p.taxWithheld / p.gross) * 1000) / 10 : 0;
+    return `
+      <div class="chat-payslip-card is-interactive" data-goto-overview="ALL" title="Åpne Lønnsslipper i Oversikt">
+        <div class="receipt-card-top">
+          <div class="receipt-thumb-icon" aria-hidden="true">${Data.iconSvg("file-text", "ui-icon-lg")}</div>
+          <div class="receipt-main">
+            <h3 class="receipt-merchant">${escapeHtml(p.employer || "Arbeidsgiver")}</h3>
+            <div class="receipt-meta-line">
+              <span>Lønnsslipp</span>
+              <span>·</span>
+              <span>${escapeHtml(p.period || p.date || p.taxYear)}</span>
+              ${p.attachment ? `<span>· ${escapeHtml(p.attachment.name)}</span>` : ""}
+            </div>
+          </div>
+          <div class="receipt-amount-col">
+            <div class="receipt-amount">${escapeHtml(Data.formatMoney(p.gross, p.currency))}</div>
+            <div class="payslip-card-sub">Brutto</div>
+          </div>
+        </div>
+        <div class="payslip-stats-row">
+          <div class="payslip-stat">
+            <span class="payslip-stat-label">Skatt trukket</span>
+            <span class="payslip-stat-val">${escapeHtml(Data.formatMoney(p.taxWithheld, p.currency))} <span class="payslip-pct">(${pct}%)</span></span>
+          </div>
+          <div class="payslip-stat">
+            <span class="payslip-stat-label">Utbetalt</span>
+            <span class="payslip-stat-val">${escapeHtml(Data.formatMoney(p.net, p.currency))}</span>
+          </div>
+        </div>
+        <div class="receipt-card-tags">
+          <span class="cur-badge" data-cur="${escapeHtml(p.currency)}">${escapeHtml(p.currency)}</span>
+          ${p.parsedBy === "gemini" ? `<span class="ai-badge">${Data.iconSvg("sparkles", "ui-icon-xs")} Lest av Gemini</span>` : ""}
+          <button type="button" class="icon-action-btn is-danger" style="margin-left:auto" data-delete-payslip="${escapeHtml(p.id)}" aria-label="Fjern lønnsslipp" title="Fjern">
+            ${Data.iconSvg("trash-2", "ui-icon-sm")}
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
   function renderChat() {
     const hasMessages = state.messages.length > 0;
     els.chatEmpty.classList.toggle("is-hidden", hasMessages);
@@ -965,7 +1008,14 @@
 
         // Assistant message
         let extra = "";
-        if (msg.receiptId) {
+        if (msg.payslipId) {
+          const p = (state.payslips || []).find((item) => item.id === msg.payslipId);
+          if (p) {
+            extra = renderPayslipCardHtml(p);
+          } else {
+            extra = `<div class="msg-assistant-text" style="font-style:italic;color:var(--text-muted)">Lønnsslipp fjernet.</div>`;
+          }
+        } else if (msg.receiptId) {
           const r = state.receipts.find((item) => item.id === msg.receiptId);
           if (r) {
             extra = renderReceiptCardHtml(r);
@@ -1081,6 +1131,7 @@
             defaultCurrency: state.defaultCurrency,
             today: Data.todayIso(),
             summaryText: Gemini.buildVaultSummaryText(state.receipts, Data),
+            payslipsSummary: Gemini.buildPayslipsSummaryText(state.payslips, Data, state.activeTaxYear),
             taxRule: state.taxProfile?.savedRuleText || "",
             daysSummary: Gemini.buildDaysSummaryText(state.countryDays, state.activeTaxYear),
           },
@@ -1090,7 +1141,35 @@
         state.messages = state.messages.filter((m) => m.id !== thinkingId);
 
         let completedReceiptTask = false;
-        if (result.intent === "receipt" && result.receipts.length > 0) {
+        if (result.intent === "payslip" && Array.isArray(result.payslips) && result.payslips.length > 0) {
+          if (!Array.isArray(state.payslips)) state.payslips = [];
+          for (let idx = 0; idx < result.payslips.length; idx++) {
+            const extracted = result.payslips[idx];
+            const linkedAtt = attachments[idx] || (attachments.length === 1 ? attachments[0] : null);
+            const payslip = {
+              id: Data.createId("psl"),
+              ...extracted,
+              attachment: linkedAtt ? { name: linkedAtt.name, type: linkedAtt.type, dataUrl: linkedAtt.dataUrl } : null,
+              createdAt: Date.now() + idx,
+            };
+            if (linkedAtt && Files) {
+              Files.saveFile(payslip.id, linkedAtt);
+            }
+            state.payslips.unshift(payslip);
+            state.messages.push({
+              id: Data.createId("msg"),
+              role: "assistant",
+              text: idx === 0 ? escapeHtml(result.reply) : "",
+              payslipId: payslip.id,
+              createdAt: Date.now() + idx + 1,
+            });
+          }
+          showToast(
+            result.payslips.length === 1
+              ? `Lønnsslipp lagret (${result.payslips[0].period})`
+              : `${result.payslips.length} lønnsslipper lagret`
+          );
+        } else if (result.intent === "receipt" && result.receipts.length > 0) {
           completedReceiptTask = true;
           for (let idx = 0; idx < result.receipts.length; idx++) {
             const extracted = result.receipts[idx];
@@ -1336,6 +1415,8 @@
       `;
       const btn = $("emptyGoChatBtn");
       if (btn) btn.addEventListener("click", () => switchView("chat"));
+      renderPayslipsSection();
+      renderTaxGuidance();
       return;
     }
 
@@ -1416,7 +1497,179 @@
       })
       .join("");
 
+    renderPayslipsSection();
     renderTaxGuidance();
+  }
+
+  function renderPayslipsSection() {
+    if (!els.payslipsSection) return;
+    if (!Array.isArray(state.payslips)) state.payslips = [];
+    const yearPayslips = state.payslips.filter((p) => p.taxYear === state.activeTaxYear);
+    const groups = Data.groupPayslipsByCurrency(yearPayslips);
+
+    const summaryCardsHtml = groups.length
+      ? `<div class="payslips-summary-grid">${groups
+          .map(
+            (g) => `
+          <div class="payslip-summary-card">
+            <div class="ctc-head">
+              <span class="cur-badge" data-cur="${escapeHtml(g.currency)}">${escapeHtml(g.currency)}</span>
+              <span class="ctc-count">${g.count} ${g.count === 1 ? "lønnsslipp" : "lønnsslipper"}</span>
+            </div>
+            <div class="payslip-metrics">
+              <div class="payslip-metric">
+                <span class="payslip-stat-label">Brutto inntekt</span>
+                <span class="payslip-metric-val">${escapeHtml(Data.formatMoney(g.gross, g.currency))}</span>
+              </div>
+              <div class="payslip-metric">
+                <span class="payslip-stat-label">Skatt trukket</span>
+                <span class="payslip-metric-val is-tax">${escapeHtml(Data.formatMoney(g.taxWithheld, g.currency))} <span class="payslip-pct">(${g.effectiveTaxRate}%)</span></span>
+              </div>
+              <div class="payslip-metric">
+                <span class="payslip-stat-label">Utbetalt</span>
+                <span class="payslip-metric-val">${escapeHtml(Data.formatMoney(g.net, g.currency))}</span>
+              </div>
+            </div>
+          </div>`
+          )
+          .join("")}</div>`
+      : "";
+
+    const rowsHtml = yearPayslips
+      .slice()
+      .sort((a, b) => (b.period || b.date || "").localeCompare(a.period || a.date || ""))
+      .map((p) => {
+        const pct = p.gross > 0 ? Math.round((p.taxWithheld / p.gross) * 1000) / 10 : 0;
+        return `
+          <div class="payslip-row">
+            <div class="payslip-row-left" data-view-payslip="${escapeHtml(p.id)}" title="Åpne lønnsslipp">
+              <span class="payslip-row-icon" aria-hidden="true">${Data.iconSvg("file-text", "ui-icon-sm")}</span>
+              <div class="payslip-row-copy">
+                <span class="payslip-row-title">${escapeHtml(p.period || p.date)} · ${escapeHtml(p.employer || "Arbeidsgiver")}</span>
+                <span class="payslip-row-sub">Brutto ${escapeHtml(Data.formatMoney(p.gross, p.currency))} · Skatt ${escapeHtml(Data.formatMoney(p.taxWithheld, p.currency))} (${pct}%)</span>
+              </div>
+            </div>
+            <div class="payslip-row-right">
+              <span class="payslip-row-net">${escapeHtml(Data.formatMoney(p.net, p.currency))}</span>
+              <button type="button" class="icon-action-btn is-danger" data-delete-payslip="${escapeHtml(p.id)}" aria-label="Slett lønnsslipp" title="Slett">
+                ${Data.iconSvg("trash-2", "ui-icon-sm")}
+              </button>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    els.payslipsSection.innerHTML = `
+      <div class="report-header-row">
+        <div class="report-header-left">
+          <h3 class="report-section-title">Lønnsslipper (${escapeHtml(state.activeTaxYear)})</h3>
+          <span class="ctc-count">${yearPayslips.length} ${yearPayslips.length === 1 ? "fil" : "filer"}</span>
+        </div>
+        <div class="report-header-actions">
+          <button type="button" class="circle-btn circle-btn-sm" data-upload-payslips="1" aria-label="Last opp lønnsslipper" title="Last opp lønnsslipper">
+            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      ${summaryCardsHtml}
+      ${
+        rowsHtml
+          ? `<div class="payslip-list">${rowsHtml}</div>`
+          : `<button type="button" class="payslip-empty-drop" data-upload-payslips="1">
+              ${Data.iconSvg("file-text", "ui-icon-md")}
+              <span>Last opp alle lønnsslipper (PDF eller bilde) så beregner Mindkeep inntekt og skatt automatisk</span>
+            </button>`
+      }
+    `;
+  }
+
+  async function handlePayslipFilesUpload(fileList) {
+    const files = Array.from(fileList || []).filter(
+      (f) => f.type.startsWith("image/") || f.type === "application/pdf" || /\.pdf$/i.test(f.name)
+    );
+    if (!files.length) {
+      showToast("Velg PDF eller bilde av lønnsslipp");
+      return;
+    }
+    if (!Array.isArray(state.payslips)) state.payslips = [];
+
+    const apiKey = (state.geminiApiKey || "").trim();
+    showToast(
+      apiKey
+        ? `Leser ${files.length} ${files.length === 1 ? "lønnsslipp" : "lønnsslipper"} med Gemini…`
+        : `Lagrer ${files.length} ${files.length === 1 ? "lønnsslipp" : "lønnsslipper"}…`
+    );
+
+    let saved = 0;
+    for (const file of files.slice(0, 12)) {
+      const att = await readFileAsAttachment(file);
+      let entry = null;
+
+      if (apiKey && Gemini) {
+        try {
+          const result = await Gemini.analyze({
+            apiKey,
+            model: state.geminiModel || Gemini.DEFAULT_MODEL,
+            text: "Les denne lønnsslippen. Sett intent='payslip' og trekk ut arbeidsgiver, periode (YYYY-MM), dato, valuta, bruttolønn, forskuddstrekk/A-skat og utbetalt netto.",
+            attachments: [att],
+            context: {
+              categories: Data.CATEGORIES,
+              activeTaxYear: state.activeTaxYear,
+              defaultCurrency: state.defaultCurrency,
+              today: Data.todayIso(),
+              summaryText: Gemini.buildVaultSummaryText(state.receipts, Data),
+              payslipsSummary: Gemini.buildPayslipsSummaryText(state.payslips, Data, state.activeTaxYear),
+              taxRule: state.taxProfile?.savedRuleText || "",
+              daysSummary: Gemini.buildDaysSummaryText(state.countryDays, state.activeTaxYear),
+            },
+          });
+          if (result.payslips && result.payslips.length > 0) {
+            entry = {
+              id: Data.createId("psl"),
+              ...result.payslips[0],
+              attachment: { name: att.name, type: att.type, dataUrl: att.dataUrl },
+              createdAt: Date.now(),
+            };
+          }
+        } catch {
+          entry = null;
+        }
+      }
+
+      if (!entry) {
+        const cleanName = (att.name || "Lønnsslipp").replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ");
+        entry = {
+          id: Data.createId("psl"),
+          employer: cleanName,
+          period: state.activeTaxYear + "-" + String(new Date().getMonth() + 1).padStart(2, "0"),
+          date: Data.todayIso(),
+          taxYear: state.activeTaxYear,
+          currency: state.defaultCurrency || "NOK",
+          gross: 0,
+          taxWithheld: 0,
+          net: 0,
+          socialSecurity: 0,
+          pensionEmployee: 0,
+          note: apiKey ? "Kunne ikke lese tall automatisk" : "Legg inn Gemini-nøkkel for automatisk avlesing",
+          attachment: { name: att.name, type: att.type, dataUrl: att.dataUrl },
+          parsedBy: "manual",
+          createdAt: Date.now(),
+        };
+      }
+
+      if (Files) Files.saveFile(entry.id, att);
+      state.payslips.unshift(entry);
+      saved += 1;
+    }
+
+    persist();
+    if (activeView === "overview") renderOverview();
+    showToast(`${saved} ${saved === 1 ? "lønnsslipp" : "lønnsslipper"} lagret`);
   }
 
   function renderTaxGuidance() {
@@ -2033,6 +2286,12 @@
       queueFiles(e.target.files);
       e.target.value = "";
     });
+    if (els.payslipFileInput) {
+      els.payslipFileInput.addEventListener("change", (e) => {
+        handlePayslipFilesUpload(e.target.files);
+        e.target.value = "";
+      });
+    }
 
     // Remove pending attachment
     els.pendingAttachments.addEventListener("click", (e) => {
@@ -2107,6 +2366,67 @@
       const refreshReportBtn = e.target.closest("[data-refresh-report]");
       if (refreshReportBtn) {
         refreshTaxReportWithGemini();
+        return;
+      }
+
+      const uploadPayslipsBtn = e.target.closest("[data-upload-payslips]");
+      if (uploadPayslipsBtn && els.payslipFileInput) {
+        els.payslipFileInput.click();
+        return;
+      }
+
+      const delPayslipBtn = e.target.closest("[data-delete-payslip]");
+      if (delPayslipBtn) {
+        const id = delPayslipBtn.dataset.deletePayslip;
+        state.payslips = (state.payslips || []).filter((p) => p.id !== id);
+        if (Files) Files.deleteFile(id);
+        persist();
+        renderChat();
+        if (activeView === "overview") renderOverview();
+        showToast("Lønnsslipp fjernet");
+        return;
+      }
+
+      const viewPayslipBtn = e.target.closest("[data-view-payslip]");
+      if (viewPayslipBtn) {
+        const p = (state.payslips || []).find((item) => item.id === viewPayslipBtn.dataset.viewPayslip);
+        if (p) {
+          closeAllMenus();
+          cancelAutoClearChat();
+          cleanupViewerBlob();
+          activeViewerReceiptId = null;
+          els.viewerTitle.textContent = `${p.employer || "Arbeidsgiver"} (${p.period || p.taxYear})`;
+          els.viewerSubtitle.textContent = `Brutto ${Data.formatMoney(p.gross, p.currency)} · Skatt ${Data.formatMoney(p.taxWithheld, p.currency)} · Netto ${Data.formatMoney(p.net, p.currency)}`;
+          els.viewerOpenTabBtn.classList.add("is-hidden");
+          els.viewerDownloadBtn.classList.add("is-hidden");
+          els.viewerBody.innerHTML = `<div class="vds-missing-file" style="padding:40px 20px;">Laster lønnsslipp…</div>`;
+          els.receiptViewerBackdrop.classList.remove("is-hidden");
+          els.receiptViewerBackdrop.setAttribute("aria-hidden", "false");
+          (async () => {
+            const stored = Files ? await Files.getFile(p.id) : null;
+            const fileName = stored?.name || p.attachment?.name || `${p.period || "lonnsslipp"}.pdf`;
+            const fileType = stored?.type || p.attachment?.type || "";
+            const dataUrl = stored?.dataUrl || p.attachment?.dataUrl || null;
+            const rawBase64 = stored?.rawBase64 || null;
+            if (fileType.startsWith("image/") && dataUrl) {
+              els.viewerBody.innerHTML = `<img class="viewer-img" src="${dataUrl}" alt="${escapeHtml(fileName)}" />`;
+              activeViewerDownload = { url: dataUrl, name: fileName };
+              els.viewerOpenTabBtn.classList.remove("is-hidden");
+              els.viewerDownloadBtn.classList.remove("is-hidden");
+            } else if ((fileType === "application/pdf" || /\.pdf$/i.test(fileName)) && rawBase64 && Files) {
+              const blobUrl = Files.base64ToBlobUrl(rawBase64, "application/pdf");
+              if (blobUrl) {
+                activeViewerBlobUrl = blobUrl;
+                activeViewerDownload = { url: blobUrl, name: fileName };
+                els.viewerBody.innerHTML = `<iframe class="viewer-pdf-frame" src="${blobUrl}" title="${escapeHtml(fileName)}"></iframe>`;
+                els.viewerOpenTabBtn.classList.remove("is-hidden");
+                els.viewerDownloadBtn.classList.remove("is-hidden");
+              }
+            } else {
+              els.viewerBody.innerHTML = `<div class="vds-missing-file" style="padding:36px 20px;">Ingen lokal fil funnet for denne lønnsslippen.</div>`;
+            }
+          })();
+        }
         return;
       }
 
