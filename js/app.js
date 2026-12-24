@@ -1120,11 +1120,22 @@
       scrollChatToBottom();
 
       try {
+        const chatHistory = state.messages
+          .filter((m) => !m.thinking && m.id !== thinkingId)
+          .slice(0, -1)
+          .slice(-10)
+          .map((m) => ({
+            role: m.role,
+            text: String(m.text || "").replace(/<[^>]*>/g, "").trim(),
+          }))
+          .filter((m) => m.text);
+
         const result = await Gemini.analyze({
           apiKey,
           model: state.geminiModel || Gemini.DEFAULT_MODEL,
           text,
           attachments,
+          history: chatHistory,
           context: {
             categories: Data.CATEGORIES,
             activeTaxYear: state.activeTaxYear,

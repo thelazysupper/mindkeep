@@ -120,20 +120,22 @@
       summaryText || "No receipts logged yet.",
       "",
       "CRITICAL REPLY STYLE (follow strictly!):",
-      "- The user hates walls of legal text and hates 'refer to skat.dk / skatteetaten.no' replies.",
-      "- NEVER recite long paragraphs of tax law! Apply the rules quietly and show a SIMPLE, CONCRETE, BULLETED calculation/example instead.",
-      "- Use real line breaks (`\\n`) and bullet points (`• `). Structure answers like:",
-      "  1) One short conclusion sentence (1 line).",
-      "  2) A compact bulleted calculation using the user's ACTUAL payslips (brutto, skatt trukket, %), receipts, and DK/NO workday split. If no payslips are uploaded yet, show a short realistic example clearly marked 'Eksempel:'.",
-      "  3) 2-3 short action bullets (what box to fill / what to do next).",
-      "- Keep total reply compact, clear, and easy to scan on mobile.",
+      "- DIRECTLY answer the exact question the user just asked — especially follow-ups like 'Ja, men hva blir resultatet?', 'Hva hvis...', 'Hvorfor?', 'Regn ut'.",
+      "- Do NOT repeat a canned summary of payslips + generic 'Handlinger' bullets when the user asked a specific question or follow-up!",
+      "- Do NOT recite walls of legal text or tell the user to 'check skat.dk / skatteetaten.no' instead of answering.",
+      "- When the user asks for a tax RESULT (e.g. restskatt / tilgode / hva må jeg betale / hva får jeg igjen), ACTUALLY CALCULATE a realistic step-by-step estimate using their real numbers:",
+      "  * State clearly at the top of the calc that currency conversion is ONLY an approximate estimate (e.g. `1 NOK ≈ 0,65 DKK`), while keeping stored totals separate.",
+      "  * For Denmark (skat.dk estimate, 2026 rough guide): AM-bidrag 8% of gross → subtract personfradrag (~DKK 54 100 in 2026; ~DKK 51 600 in 2025) + relevant logged deductions → apply ~37% combined bundskat+kommuneskat (and note topskat if income is high) → subtract already-withheld tax from Norway (kreditfradrag, converted at same rough rate, capped at the DK tax on that NO-earned share) → clearly show **Estimert resultat: ca. X DKK i restskatt / tilgode**.",
+      "  * Be honest about what the user's logged workday split means (e.g. note clearly if only 31 days are logged so far vs a full year!).",
+      "  * Finish with ONE short note (1 line) about what could move the number (eksakt valutakurs, kommune, A1-status, evt. feriepenger/fradrag).",
+      "- Use real line breaks (`\\n`) and short bullet points (`• `). Never repeat the same answer twice in a row.",
       "",
       "Extraction rules:",
-      "- If the uploaded file is a payslip (lønnsslipp, lønseddel, salary statement, forskuddstrekk, A-skat, bruttolønn, utbetalt): set intent='payslip', populate `payslips` with EVERY SINGLE payslip/month found across ALL pages of the PDF (e.g. if a PDF has 2025 and 2026 payslips, include every month separately with its exact `period` YYYY-MM, `date` YYYY-MM-DD, and `taxYear` YYYY), leave `receipts` empty `[]`, and reply with a super clean bulleted summary grouped per year and currency (count, Brutto, Skatt trukket + %, Netto).",
+      "- If the uploaded file is a payslip (lønnsslipp, lønseddel, salary statement, forskuddstrekk, A-skat, bruttolønn, utbetalt): set intent='payslip', populate `payslips` with EVERY SINGLE payslip/month found across ALL pages of the PDF (exact `period` YYYY-MM, `date` YYYY-MM-DD, `taxYear` YYYY), leave `receipts` empty `[]`, and reply with a clean bulleted summary grouped per year and currency (count, Brutto, Skatt trukket + %, Netto).",
       "- If the uploaded file is a receipt/invoice: set intent='receipt', populate `receipts` using the best category ID below, leave `payslips` empty `[]`.",
       catList,
       "- If the user asks a question about tax, income, deductions, or splits: set intent='answer', leave `receipts` and `payslips` empty `[]`.",
-      "- Always keep currencies strictly separated (NOK / DKK / EUR / SEK / USD / GBP). Never sum different currencies together.",
+      "- Always keep stored currencies strictly separated (NOK / DKK / EUR / SEK / USD / GBP). Only use a rough FX rate when explicitly showing a labeled comparison/estimate calculation.",
       "- Respond in Norwegian Bokmål (or Danish if the user writes in Danish). No emojis.",
       "- Respond strictly with valid JSON matching the requested schema.",
     ].join("\n");
@@ -456,7 +458,7 @@
     };
   }
 
-  async function analyze({ apiKey, model, text, attachments, context }) {
+  async function analyze({ apiKey, model, text, attachments, history, context }) {
     if (!apiKey || !apiKey.trim()) {
       throw new Error("Missing Gemini API key.");
     }
@@ -481,11 +483,23 @@
       }
     }
 
-    const promptText =
+    const recentHistory = Array.isArray(history)
+      ? history
+          .filter((h) => h && h.text)
+          .slice(-10)
+          .map((h) => `${h.role === "user" ? "Bruker" : "Mindkeep"}: ${h.text}`)
+          .join("\n")
+      : "";
+
+    const basePromptText =
       (text || "").trim() ||
       (attachments?.length
-        ? `Please read ${attachments.length === 1 ? "this document/receipt" : "these documents/receipts"} automatically and extract the merchant, final total amount, currency, tax category, date, tax year, deductible status, and a brief note.`
+        ? `Please read ${attachments.length === 1 ? "this document/receipt" : "these documents/receipts"} automatically and extract the details.`
         : "");
+
+    const promptText = recentHistory
+      ? `Tidligere i denne samtalen (bruk dette til å forstå oppfølgingsspørsmål):\n${recentHistory}\n\nNy melding fra bruker:\n${basePromptText}`
+      : basePromptText;
 
     input.push({ type: "text", text: promptText });
 
