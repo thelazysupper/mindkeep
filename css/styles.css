@@ -3713,3 +3713,37 @@ button.dp-cell.is-selected:hover {
   transform: scale(0.985);
 }
 
+/* Official tax source links under chat answers */
+.msg-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 4px;
+}
+
+.msg-source-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: 550;
+  text-decoration: none;
+  box-shadow: 0 1px 3px rgba(20, 20, 18, 0.04);
+  transition: background var(--t-fast), border-color var(--t-fast), transform var(--t-fast);
+}
+
+.msg-source-link:hover {
+  background: var(--accent-soft);
+  border-color: rgba(29, 125, 142, 0.28);
+}
+
+.msg-source-link:active {
+  transform: scale(0.95);
+}
+
+

@@ -109,13 +109,32 @@
     return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
   }
 
+  function isTaxRuleQuestion(lower) {
+    return /\b(skat\.dk|skatteetaten|tastselv|skattemeldingen|04\.012|rubrik|minstefradrag|fradrag|fradragsrett|rejsefradrag|reisefradrag|kørselsfradrag|pendler|fagforening|fagforeningsfradrag|velgørenhed|veldedighet|gavefradrag|hjemmekontor|dobbeltbeskatning|a1|trygd|social security|skatteplikt|skattesats|dokumentasjon|kvittering\?|overføre|grense|grenser|regler|reglene|skatt|skatteregel)\b/.test(
+      lower
+    );
+  }
+
+  function isSummaryQuestion(lower) {
+    return (
+      /\b(total|totals|totaler|summary|oppsummering|overview|oversikt|overblik|how much|hvor mye|hvor meget|export|eksporter|liste|list)\b/.test(
+        lower
+      ) && !isTaxRuleQuestion(lower)
+    );
+  }
+
   function detectIntent(text) {
     const lower = text.toLowerCase().trim();
-    const isQuestion =
-      lower.endsWith("?") ||
-      /^(show|total|totals|summary|overview|how much|what is|what's|list|help|status|export|vis|totaler|oversikt|overblik|hvor mye|hvor meget|hjelp|hjælp|oppsummering)\b/.test(lower);
-    if (isQuestion) {
-      if (/\b(help|hjelp|hjælp)\b/.test(lower)) return { type: "help" };
+    const startsAsQuestion = /^(show|total|totals|summary|overview|how much|what is|what's|what|when|why|can i|can|do i|list|help|status|export|vis|totaler|oversikt|overblik|hvor mye|hvor meget|hjelp|hjælp|oppsummering|hva|hvad|hvordan|hvornår|når|hvorfor|kan|kan jeg|må|må jeg|får|får jeg|er det|hvilke|hvilken|hvilket)\b/.test(
+      lower
+    );
+    const hasQuestionMark = lower.endsWith("?");
+
+    if (/\b(help|hjelp|hjælp)\b/.test(lower) && (hasQuestionMark || startsAsQuestion)) {
+      return { type: "help" };
+    }
+
+    if (isSummaryQuestion(lower) && (hasQuestionMark || startsAsQuestion)) {
       const curMatch = lower.toUpperCase().match(/\b(NOK|DKK|SEK|EUR|USD|GBP)\b/);
       const catId = detectCategory(lower);
       return {
@@ -124,6 +143,25 @@
         categoryFilter: catId !== "other" ? catId : null,
       };
     }
+
+    if ((hasQuestionMark || startsAsQuestion) && isTaxRuleQuestion(lower)) {
+      return { type: "tax_qa", query: text };
+    }
+
+    if (hasQuestionMark || startsAsQuestion) {
+      // Avoid logging bare questions as receipts; route generic questions with currency/category to summary, else tax_qa
+      const curMatch = lower.toUpperCase().match(/\b(NOK|DKK|SEK|EUR|USD|GBP)\b/);
+      const catId = detectCategory(lower);
+      if (curMatch || catId !== "other") {
+        return {
+          type: "summary",
+          currencyFilter: curMatch ? curMatch[1] : null,
+          categoryFilter: catId !== "other" ? catId : null,
+        };
+      }
+      return { type: "tax_qa", query: text };
+    }
+
     return { type: "receipt" };
   }
 
@@ -216,11 +254,81 @@
     };
   }
 
+  function answerTaxQuestion(text, countryDays = {}, activeTaxYear = "2026") {
+    const q = (text || "").toLowerCase();
+    const sources = [];
+    const lines = [];
+
+    const addSkat = () => {
+      if (!sources.some((s) => s.url.includes("skat.dk"))) {
+        sources.push({ label: "skat.dk", url: "https://skat.dk/en-us/individuals/cross-border-tax-matters" });
+      }
+    };
+    const addSkatteetaten = () => {
+      if (!sources.some((s) => s.url.includes("skatteetaten.no"))) {
+        sources.push({ label: "skatteetaten.no", url: "https://www.skatteetaten.no/en/person/taxes/" });
+      }
+    };
+
+    if (/fagforening|union|rubrik\s*50|kontingent/.test(q)) {
+      lines.push("<strong>Danmark (skat.dk):</strong> Utenlandsk fagforeningskontingent har tak på <strong>DKK 7 000</strong> (2026). Dansk fagforening føres i <strong>Rubrik 50</strong>.");
+      lines.push("<strong>Norge (skatteetaten.no):</strong> Fagforeningsfradrag hadde tak på <strong>NOK 8 250</strong> (2025; sjekk oppdatert sats for 2026 i Skattemeldingen).");
+      addSkat();
+      addSkatteetaten();
+    } else if (/reise|rejse|pendler|kørsel|transport|tog|fly|hotell|hotel|overnat|diett|mat/.test(q)) {
+      lines.push("<strong>Danmark (skat.dk):</strong> <em>Rejsefradrag</em> (kost og losji, ikke refundert) har tak på <strong>DKK 34 400</strong> i 2026 (losjisats DKK 268/døgn). <em>Kørselsfradrag</em> gjelder arbeidsreise som ikke dekkes av arbeidsgiver.");
+      lines.push("<strong>Norge (skatteetaten.no):</strong> <em>Pendlerfradrag</em> krever overnatting og udekkede kostnader. Daglig reise (<em>reisefradrag</em>) beregnes etter korteste strekning.");
+      addSkat();
+      addSkatteetaten();
+    } else if (/gave|velgørenhed|veldedighet|donasjon|charity/.test(q)) {
+      lines.push("<strong>Danmark (skat.dk):</strong> Godkjent <em>velgørenhed</em> gir fradrag opptil <strong>DKK 20 000</strong> (ca. 26 % skatteverdi; krever CPR).");
+      lines.push("<strong>Norge (skatteetaten.no):</strong> <em>Gavefradrag</em> krever minst <strong>NOK 500/år</strong> til godkjente organisasjoner (godkjente EØS-organisasjoner føres manuelt).");
+      addSkat();
+      addSkatteetaten();
+    } else if (/hjemmekontor|utstyr|programvare|software|verktøy|minstefradrag|home office/.test(q)) {
+      lines.push("<strong>Norge (skatteetaten.no):</strong> Hjemmekontor, utstyr og programvare inngår normalt i standard <em>minstefradrag</em>. Du fører bare faktiske kostnader hvis du har rett til det og de overstiger minstefradraget.");
+      lines.push("<strong>Danmark (skat.dk):</strong> Kun udekkede, nødvendige arbeidsutgifter kan vurderes; utgifter som arbeidsgiver refunderer gir ikke fradrag.");
+      addSkatteetaten();
+      addSkat();
+    } else if (/a1|trygd|social security|dobbeltbeskat|04\.012|tastselv|dager|dag|fordeling|70|30/.test(q)) {
+      const prefix = `${activeTaxYear}-`;
+      let dk = 0;
+      let no = 0;
+      for (const [iso, code] of Object.entries(countryDays || {})) {
+        if (!iso.startsWith(prefix)) continue;
+        if (code === "DK") dk++;
+        if (code === "NO") no++;
+      }
+      const total = dk + no;
+      if (total > 0) {
+        const dkPct = Math.round((dk / total) * 100);
+        const noPct = 100 - dkPct;
+        lines.push(`<strong>Dine registrerte dager (${activeTaxYear}):</strong> ${dk} dager DK (${dkPct} %) · ${no} dager NO (${noPct} %).`);
+      }
+      lines.push("<strong>Danmark (skat.dk):</strong> Ikke-dansk inntekt rapporteres i DKK på <strong>Blankett 04.012</strong> i TastSelv. Unntak/nedsettelse for dobbeltbeskatning avhenger av faktiske arbeidsdager i hvert land.");
+      lines.push("<strong>Trygd (A1):</strong> For ikke-dansk lovpålagt trygd/social security kreves <strong>A1-skjema</strong>.");
+      addSkat();
+      addSkatteetaten();
+    } else {
+      lines.push("<strong>skat.dk (2026):</strong> Blankett 04.012 for utenlandsk inntekt · Fagforening opptil DKK 7 000 (dansk i Rubrik 50) · Rejsefradrag opptil DKK 34 400 · Velgørenhed opptil DKK 20 000 · A1 for utenlandsk trygd.");
+      lines.push("<strong>skatteetaten.no:</strong> Fagforeningsfradrag (NOK 8 250 for 2025) · Gavefradrag fra NOK 500/år · Reisefradrag / pendler ved udekkede kostnader · Hjemmekontor/utstyr inngår normalt i minstefradrag.");
+      lines.push("Spør meg gjerne konkret om f.eks. <em>fagforening</em>, <em>reise/pendler</em>, <em>hjemmekontor</em>, <em>gavefradrag</em> eller <em>dobbeltbeskatning / A1</em>. Legg inn Gemini API-nøkkel i Innstillinger for dypere personlige svar.");
+      addSkat();
+      addSkatteetaten();
+    }
+
+    return {
+      html: lines.join("<br><br>"),
+      sources,
+    };
+  }
+
   global.MindkeepParser = {
     detectCurrency,
     extractAmount,
     extractDate,
     detectCategory,
     parseMessage,
+    answerTaxQuestion,
   };
 })(window);

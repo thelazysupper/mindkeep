@@ -1007,9 +1007,19 @@
           `;
         }
 
+        const sourcesHtml = Array.isArray(msg.sources) && msg.sources.length
+          ? `<div class="msg-sources">${msg.sources
+              .map(
+                (src) =>
+                  `<a class="msg-source-link" href="${escapeHtml(src.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(src.label)}${Data.iconSvg("external-link", "ui-icon-xs")}</a>`
+              )
+              .join("")}</div>`
+          : "";
+
         return `
           <div class="msg-row is-assistant">
             ${msg.text ? `<div class="msg-assistant-text">${msg.text}</div>` : ""}
+            ${sourcesHtml}
             ${extra}
             ${suggestHtml}
           </div>
@@ -1111,10 +1121,19 @@
               : `Gemini saved ${result.receipts.length} receipts`
           );
         } else {
+          const replyText = result.reply || "";
+          const geminiSources = [];
+          if (/skat\.dk|04\.012|rubrik|tastselv|rejsefradrag|kørselsfradrag|velgørenhed/i.test(replyText)) {
+            geminiSources.push({ label: "skat.dk", url: "https://skat.dk/en-us/individuals/cross-border-tax-matters" });
+          }
+          if (/skatteetaten|skattemeldingen|minstefradrag|fagforeningsfradrag|gavefradrag|pendler/i.test(replyText)) {
+            geminiSources.push({ label: "skatteetaten.no", url: "https://www.skatteetaten.no/en/person/taxes/" });
+          }
           state.messages.push({
             id: Data.createId("msg"),
             role: "assistant",
-            text: escapeHtml(result.reply),
+            text: escapeHtml(replyText),
+            sources: geminiSources.length ? geminiSources : undefined,
             createdAt: Date.now(),
           });
         }
@@ -1191,7 +1210,16 @@
       state.messages.push({
         id: Data.createId("msg"),
         role: "assistant",
-        text: `Drop a photo or PDF invoice here, or type an expense like <strong>"Vy train pass 1280 NOK commute"</strong> or <strong>"DSB Copenhagen 418 DKK travel"</strong>. You can also ask <strong>"Show totals"</strong> or <strong>"How much in DKK?"</strong>.`,
+        text: `Last opp et bilde eller PDF her, skriv et utlegg som <strong>"Vy togbillett 420 NOK pendling"</strong>, eller spør om regler fra <strong>skat.dk</strong> og <strong>skatteetaten.no</strong> (f.eks. <em>"Hva er grensen for fagforeningsfradrag?"</em>).`,
+        createdAt: Date.now(),
+      });
+    } else if (result.type === "tax_qa") {
+      const qa = Parser.answerTaxQuestion(text, state.countryDays, state.activeTaxYear);
+      state.messages.push({
+        id: Data.createId("msg"),
+        role: "assistant",
+        text: qa.html,
+        sources: qa.sources,
         createdAt: Date.now(),
       });
     } else if (result.type === "summary") {

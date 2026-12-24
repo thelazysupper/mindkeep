@@ -97,6 +97,7 @@
       "- Choose the single best category ID from the list below:",
       catList,
       "- Mark status as 'deductible' for clearly work/tax-relevant expenses (home office, software, work travel, commute, union dues, charity, work equipment), 'review' if ambiguous or missing an amount, and 'personal' if clearly non-deductible.",
+      "- When the user asks a tax rule question (deductions, caps, cross-border rules, deadlines, forms, documentation), ALWAYS use intent 'answer' and return empty receipts []. Base your answer on skat.dk and/or skatteetaten.no, explicitly mention the source (skat.dk / skatteetaten.no) and relevant field/form (e.g. Blankett 04.012, Rubrik 50, Skattemeldingen, minstefradrag), and tailor it to the user's personal rule and logged country days if relevant.",
       "- Always respond in Norwegian Bokmål (or Danish if the user writes in Danish). Keep replies short, calm, and factual. Do not use emojis.",
       "",
       "Current user vault snapshot (strictly divided by currency):",
