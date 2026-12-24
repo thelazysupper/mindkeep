@@ -714,7 +714,7 @@
         <strong>${escapeHtml(modalAttachment.name)}</strong>
         <span>${modalAttachment.type === "application/pdf" ? "PDF document" : "Image attachment"}</span>
       </div>
-      <button type="button" class="text-link-btn" id="removeModalAttachmentBtn">Fjern</button>
+      <button type="button" class="icon-action-btn is-danger" id="removeModalAttachmentBtn" aria-label="Fjern vedlegg" title="Fjern vedlegg">${Data.iconSvg("x", "ui-icon-sm")}</button>
     `;
     const rm = $("removeModalAttachmentBtn");
     if (rm) {
@@ -798,7 +798,7 @@
     const isPdf = receipt.attachment && !hasImg;
 
     return `
-      <div class="chat-receipt-card" data-receipt-card="${escapeHtml(receipt.id)}">
+      <div class="chat-receipt-card is-interactive" data-receipt-card="${escapeHtml(receipt.id)}" data-view-receipt="${escapeHtml(receipt.id)}" title="Åpne kvittering">
         <div class="receipt-card-top">
           ${
             hasImg
@@ -826,17 +826,22 @@
             class="status-pill"
             data-status="${escapeHtml(receipt.status)}"
             data-toggle-status="${escapeHtml(receipt.id)}"
-            title="Tap to change tax status"
+            title="Trykk for å endre skattestatus"
           >${statusLabel(receipt.status)}</button>
           ${receipt.parsedBy === "gemini" ? `<span class="ai-badge">${Data.iconSvg("sparkles", "ui-icon-xs")} Lest av Gemini</span>` : ""}
         </div>
         <div class="receipt-card-actions">
           <div class="card-action-group">
-            <button type="button" class="text-link-btn is-accent" data-view-receipt="${escapeHtml(receipt.id)}">Se kvittering</button>
-            <button type="button" class="text-link-btn" data-edit-receipt="${escapeHtml(receipt.id)}">Rediger</button>
-            <button type="button" class="text-link-btn" data-delete-receipt="${escapeHtml(receipt.id)}">Fjern</button>
+            <button type="button" class="icon-action-btn" data-edit-receipt="${escapeHtml(receipt.id)}" aria-label="Rediger kvittering" title="Rediger">
+              ${Data.iconSvg("pencil", "ui-icon-sm")}
+            </button>
+            <button type="button" class="icon-action-btn is-danger" data-delete-receipt="${escapeHtml(receipt.id)}" aria-label="Fjern kvittering" title="Fjern">
+              ${Data.iconSvg("trash-2", "ui-icon-sm")}
+            </button>
           </div>
-          <button type="button" class="text-link-btn is-accent" data-goto-overview="${escapeHtml(receipt.currency)}">Oversikt →</button>
+          <button type="button" class="icon-action-btn is-accent" data-goto-overview="${escapeHtml(receipt.currency)}" aria-label="Åpne i Oversikt" title="Åpne i Oversikt">
+            ${Data.iconSvg("arrow-right", "ui-icon-sm")}
+          </button>
         </div>
       </div>
     `;
@@ -854,7 +859,7 @@
       `;
     }
     return `
-      <div class="chat-summary-card">
+      <div class="chat-summary-card is-interactive" data-goto-overview="ALL" title="Åpne Oversikt">
         <div class="summary-card-head">
           <span>${escapeHtml(summary.title)}</span>
           <span>Delt per valuta</span>
@@ -873,7 +878,7 @@
           .join("")}
         <div class="receipt-card-actions" style="border-top:none;padding-top:2px;">
           <span class="summary-count">Valutaer slås aldri sammen</span>
-          <button type="button" class="text-link-btn is-accent" data-goto-overview="ALL">Åpne Oversikt →</button>
+          <span class="icon-action-btn is-accent" aria-hidden="true">${Data.iconSvg("arrow-right", "ui-icon-sm")}</span>
         </div>
       </div>
     `;
@@ -957,8 +962,8 @@
                 ${
                   s.added
                     ? `<button type="button" class="btn-pill-sm is-added" data-goto-days="1">${Data.iconSvg("check", "ui-icon-xs")} Added</button>`
-                    : `<button type="button" class="btn-pill-sm" data-apply-travel="${escapeHtml(msg.id)}">${Data.iconSvg("calendar-days", "ui-icon-xs")} Add to Days</button>
-                       <button type="button" class="text-link-btn" data-dismiss-travel="${escapeHtml(msg.id)}">Avvis</button>`
+                    : `<button type="button" class="btn-pill-sm" data-apply-travel="${escapeHtml(msg.id)}">${Data.iconSvg("calendar-days", "ui-icon-xs")} Legg til dager</button>
+                       <button type="button" class="icon-action-btn" data-dismiss-travel="${escapeHtml(msg.id)}" aria-label="Avvis forslag" title="Avvis">${Data.iconSvg("x", "ui-icon-sm")}</button>`
                 }
               </div>
             </div>
@@ -1382,15 +1387,13 @@
         <div class="report-header-actions">
           ${
             hasKey
-              ? `<button type="button" class="soft-pill-btn viewer-pill-btn" data-refresh-report="1">
-                  ${Data.iconSvg("refresh-cw", "ui-icon-xs")}
-                  <span>${report.source === "gemini" ? "Oppdatert" : "Oppdater"}</span>
+              ? `<button type="button" class="circle-btn circle-btn-sm" data-refresh-report="1" aria-label="${report.source === "gemini" ? "Oppdatert — oppdater på nytt" : "Oppdater skatterapport"}" title="${report.source === "gemini" ? "Oppdatert (oppdater på nytt)" : "Oppdater"}">
+                  ${Data.iconSvg("refresh-cw", "ui-icon-sm")}
                 </button>`
               : ""
           }
-          <button type="button" class="soft-pill-btn viewer-pill-btn" data-open-personalize="1">
-            ${Data.iconSvg("sliders-horizontal", "ui-icon-xs")}
-            <span>${state.taxProfile ? "Regel" : "Tilpass"}</span>
+          <button type="button" class="circle-btn circle-btn-sm" data-open-personalize="1" aria-label="${state.taxProfile ? "Rediger skatteregel" : "Tilpass skatteregel"}" title="${state.taxProfile ? "Skatteregel" : "Tilpass"}">
+            ${Data.iconSvg("sliders-horizontal", "ui-icon-sm")}
           </button>
         </div>
       </div>
@@ -2080,12 +2083,6 @@
         return;
       }
 
-      const viewBtn = e.target.closest("[data-view-receipt]");
-      if (viewBtn) {
-        openReceiptViewer(viewBtn.dataset.viewReceipt);
-        return;
-      }
-
       const previewEl = e.target.closest("[data-preview-src]");
       if (previewEl) {
         openLightbox(previewEl.dataset.previewSrc, previewEl.dataset.previewTitle);
@@ -2127,6 +2124,13 @@
       if (gotoOverview) {
         overviewCurrencyFilter = gotoOverview.dataset.gotoOverview || "ALL";
         switchView("overview");
+        return;
+      }
+
+      const viewBtn = e.target.closest("[data-view-receipt]");
+      if (viewBtn) {
+        openReceiptViewer(viewBtn.dataset.viewReceipt);
+        return;
       }
     });
 
