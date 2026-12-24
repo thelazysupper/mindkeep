@@ -184,6 +184,41 @@
     updateHeaderBadges();
   }
 
+  let autoClearTimer = null;
+
+  function hasPendingTravelSuggestions() {
+    return state.messages.some(
+      (m) => m.travelSuggestion && !m.travelSuggestion.added && !m.travelSuggestion.dismissed
+    );
+  }
+
+  function cancelAutoClearChat() {
+    if (autoClearTimer) {
+      clearTimeout(autoClearTimer);
+      autoClearTimer = null;
+    }
+  }
+
+  function clearChatIfTasksDone(delayMs = 0, toastMessage = null) {
+    cancelAutoClearChat();
+    if (!state.messages.length || hasPendingTravelSuggestions()) return;
+
+    const run = () => {
+      autoClearTimer = null;
+      if (!state.messages.length || hasPendingTravelSuggestions()) return;
+      state.messages = [];
+      persist();
+      renderChat();
+      if (toastMessage) showToast(toastMessage);
+    };
+
+    if (delayMs > 0) {
+      autoClearTimer = setTimeout(run, delayMs);
+    } else {
+      run();
+    }
+  }
+
   function updateHeaderBadges() {
     const initial = (state.profileName || "A").trim().charAt(0).toUpperCase() || "A";
     els.avatarInitial.textContent = initial;
@@ -464,6 +499,7 @@
     const r = state.receipts.find((item) => item.id === receiptId);
     if (!r) return;
     closeAllMenus();
+    cancelAutoClearChat();
     cleanupViewerBlob();
     activeViewerReceiptId = r.id;
 
@@ -727,6 +763,7 @@
 
   function openReceiptModal(existing = null, prefillDraft = null) {
     closeAllMenus();
+    cancelAutoClearChat();
     if (existing) {
       els.receiptModalTitle.textContent = "Rediger kvittering";
       els.entryId.value = existing.id;
@@ -961,7 +998,7 @@
               <div class="travel-suggest-actions">
                 ${
                   s.added
-                    ? `<button type="button" class="btn-pill-sm is-added" data-goto-days="1">${Data.iconSvg("check", "ui-icon-xs")} Added</button>`
+                    ? `<button type="button" class="btn-pill-sm is-added" data-goto-days="1">${Data.iconSvg("check", "ui-icon-xs")} Lagt til</button>`
                     : `<button type="button" class="btn-pill-sm" data-apply-travel="${escapeHtml(msg.id)}">${Data.iconSvg("calendar-days", "ui-icon-xs")} Legg til dager</button>
                        <button type="button" class="icon-action-btn" data-dismiss-travel="${escapeHtml(msg.id)}" aria-label="Avvis forslag" title="Avvis">${Data.iconSvg("x", "ui-icon-sm")}</button>`
                 }
@@ -982,6 +1019,7 @@
   }
 
   async function handleSend() {
+    cancelAutoClearChat();
     const text = els.chatInput.value.trim();
     const attachments = pendingAttachments.slice();
     if (!text && !attachments.length) {
@@ -1041,7 +1079,9 @@
         // Remove transient thinking bubble
         state.messages = state.messages.filter((m) => m.id !== thinkingId);
 
+        let completedReceiptTask = false;
         if (result.intent === "receipt" && result.receipts.length > 0) {
+          completedReceiptTask = true;
           for (let idx = 0; idx < result.receipts.length; idx++) {
             const extracted = result.receipts[idx];
             const linkedAtt = attachments[idx] || (attachments.length === 1 ? attachments[0] : null);
@@ -1083,6 +1123,9 @@
         renderChat();
         scrollChatToBottom();
         if (activeView === "overview") renderOverview();
+        if (completedReceiptTask) {
+          clearChatIfTasksDone(2500, "Utlegg lagret · Chat tømt");
+        }
         return;
       } catch (err) {
         state.messages = state.messages.filter((m) => m.id !== thinkingId);
@@ -1097,8 +1140,10 @@
 
     // Local parser fallback when no Gemini key is set or API call fails
     if (attachments.length > 0) {
+      let anyNeedsAmount = false;
       attachments.forEach((att, idx) => {
         const parsed = Parser.parseMessage(idx === 0 ? text : "", att, state.defaultCurrency, state.activeTaxYear);
+        if (parsed.needsAmount) anyNeedsAmount = true;
         const { suggestedWorkDays, ...draftFields } = parsed.draft;
         const receipt = {
           id: Data.createId("rcp"),
@@ -1132,11 +1177,15 @@
       scrollChatToBottom();
       if (activeView === "overview") renderOverview();
       showToast(`${attachments.length} ${attachments.length === 1 ? "receipt" : "receipts"} saved`);
+      if (!anyNeedsAmount) {
+        clearChatIfTasksDone(2500, "Utlegg lagret · Chat tømt");
+      }
       return;
     }
 
     // Text-only message: receipt or query
     const result = Parser.parseMessage(text, null, state.defaultCurrency, state.activeTaxYear);
+    let completedTextReceiptTask = false;
 
     if (result.type === "help") {
       state.messages.push({
@@ -1196,6 +1245,7 @@
       if (result.needsAmount) {
         setTimeout(() => openReceiptModal(receipt), 220);
       } else {
+        completedTextReceiptTask = true;
         showToast(`Saved ${Data.formatMoney(receipt.amount, receipt.currency)}`);
       }
     }
@@ -1204,6 +1254,9 @@
     renderChat();
     scrollChatToBottom();
     if (activeView === "overview") renderOverview();
+    if (completedTextReceiptTask) {
+      clearChatIfTasksDone(2500, "Utlegg lagret · Chat tømt");
+    }
   }
 
   /* ------------------------------------------------------------------------
@@ -1890,6 +1943,7 @@
       if (Date.now() < justSubmittedUntil && els.chatInput.value.trim() === "" && els.chatInput.value.length > 0) {
         els.chatInput.value = "";
       }
+      if (els.chatInput.value.trim()) cancelAutoClearChat();
       autoResizeTextarea();
       updateComposerButtonState();
     });
@@ -2060,8 +2114,9 @@
           renderChat();
           if (activeView === "days") renderDays();
           showToast(
-            `Added ${days.length} ${days.length === 1 ? "dag" : "dager"} in ${Data.COUNTRY_META[s.country]?.name || s.country}`
+            `Lagt til ${days.length} ${days.length === 1 ? "dag" : "dager"} i ${Data.COUNTRY_META[s.country]?.name || s.country}`
           );
+          clearChatIfTasksDone(900, "Reise fullført · Chat tømt");
         }
         return;
       }
@@ -2073,6 +2128,7 @@
           msg.travelSuggestion.dismissed = true;
           persist();
           renderChat();
+          clearChatIfTasksDone(0, "Forslag avvist · Chat tømt");
         }
         return;
       }
@@ -2098,6 +2154,7 @@
 
       const delBtn = e.target.closest("[data-delete-receipt]");
       if (delBtn) {
+        cancelAutoClearChat();
         const id = delBtn.dataset.deleteReceipt;
         state.receipts = state.receipts.filter((item) => item.id !== id);
         if (Files) Files.deleteFile(id);
@@ -2110,6 +2167,7 @@
 
       const statusBtn = e.target.closest("[data-toggle-status]");
       if (statusBtn) {
+        cancelAutoClearChat();
         const r = state.receipts.find((item) => item.id === statusBtn.dataset.toggleStatus);
         if (r) {
           r.status = nextStatus(r.status);
@@ -2193,7 +2251,7 @@
           receiptId: created.id,
           createdAt: Date.now(),
         });
-        showToast(`Saved ${Data.formatMoney(created.amount, created.currency)}`);
+        showToast(`Lagret ${Data.formatMoney(created.amount, created.currency)}`);
       }
 
       if (savedId && modalAttachment && (modalAttachment.rawBase64 || modalAttachment.dataUrl) && Files) {
@@ -2207,6 +2265,7 @@
       renderChat();
       if (activeView === "overview") renderOverview();
       if (els.vaultDrawer.classList.contains("is-open")) renderVault();
+      clearChatIfTasksDone(900, "Utlegg lagret · Chat tømt");
     });
 
     els.deleteEntryBtn.addEventListener("click", () => {
