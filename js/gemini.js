@@ -61,7 +61,7 @@
         payslips: {
           type: "array",
           description:
-            "Extracted payslip(s) when intent is 'payslip'. Usually 1 item per uploaded payslip PDF/image. Return empty array otherwise.",
+            "Extracted payslip(s) when intent is 'payslip'. IMPORTANT: A single PDF may contain MANY payslips across multiple pages (e.g. monthly payslips from 2025 to 2026). Extract EVERY SINGLE payslip/month as its own object with the exact period (YYYY-MM) and taxYear (YYYY) from that page. Never skip older months or years. Return empty array otherwise.",
           items: {
             type: "object",
             properties: {
@@ -129,7 +129,7 @@
       "- Keep total reply compact, clear, and easy to scan on mobile.",
       "",
       "Extraction rules:",
-      "- If the uploaded file is a payslip (lønnsslipp, lønseddel, salary statement, forskuddstrekk, A-skat, bruttolønn, utbetalt): set intent='payslip', populate `payslips`, leave `receipts` empty `[]`, and reply with a super clean bulleted summary (Brutto, Skatt trukket + %, Netto, evt. YTD/akkumulert).",
+      "- If the uploaded file is a payslip (lønnsslipp, lønseddel, salary statement, forskuddstrekk, A-skat, bruttolønn, utbetalt): set intent='payslip', populate `payslips` with EVERY SINGLE payslip/month found across ALL pages of the PDF (e.g. if a PDF has 2025 and 2026 payslips, include every month separately with its exact `period` YYYY-MM, `date` YYYY-MM-DD, and `taxYear` YYYY), leave `receipts` empty `[]`, and reply with a super clean bulleted summary grouped per year and currency (count, Brutto, Skatt trukket + %, Netto).",
       "- If the uploaded file is a receipt/invoice: set intent='receipt', populate `receipts` using the best category ID below, leave `payslips` empty `[]`.",
       catList,
       "- If the user asks a question about tax, income, deductions, or splits: set intent='answer', leave `receipts` and `payslips` empty `[]`.",
@@ -275,27 +275,32 @@
   }
 
   function buildPayslipsSummaryText(payslips, dataHelper, activeTaxYear) {
-    const list = (payslips || []).filter((p) => !activeTaxYear || p.taxYear === activeTaxYear);
+    const list = payslips || [];
     if (!list.length) return "No payslips uploaded yet.";
-    const groups = dataHelper.groupPayslipsByCurrency(list);
+    const years = Array.from(new Set(list.map((p) => p.taxYear || activeTaxYear))).sort().reverse();
     const lines = [];
-    for (const g of groups) {
-      lines.push(
-        `- ${g.currency} (${g.count} ${g.count === 1 ? "payslip" : "payslips"}): Gross ${dataHelper.formatMoney(
-          g.gross,
-          g.currency
-        )}, Tax withheld ${dataHelper.formatMoney(g.taxWithheld, g.currency)} (${g.effectiveTaxRate}%), Net ${dataHelper.formatMoney(
-          g.net,
-          g.currency
-        )}`
-      );
-      for (const p of g.items.slice(0, 12)) {
+    for (const year of years) {
+      const yrList = list.filter((p) => (p.taxYear || activeTaxYear) === year);
+      const groups = dataHelper.groupPayslipsByCurrency(yrList);
+      lines.push(`Tax year ${year} (${yrList.length} ${yrList.length === 1 ? "payslip" : "payslips"}):`);
+      for (const g of groups) {
         lines.push(
-          `    • ${p.period} (${p.employer}): gross ${dataHelper.formatMoney(p.gross, g.currency)}, tax ${dataHelper.formatMoney(
-            p.taxWithheld,
+          `  - ${g.currency} (${g.count}): Gross ${dataHelper.formatMoney(
+            g.gross,
             g.currency
-          )}, net ${dataHelper.formatMoney(p.net, g.currency)}`
+          )}, Tax withheld ${dataHelper.formatMoney(g.taxWithheld, g.currency)} (${g.effectiveTaxRate}%), Net ${dataHelper.formatMoney(
+            g.net,
+            g.currency
+          )}`
         );
+        for (const p of g.items.slice(0, 12)) {
+          lines.push(
+            `      • ${p.period} (${p.employer}): gross ${dataHelper.formatMoney(p.gross, g.currency)}, tax ${dataHelper.formatMoney(
+              p.taxWithheld,
+              g.currency
+            )}, net ${dataHelper.formatMoney(p.net, g.currency)}`
+          );
+        }
       }
     }
     return lines.join("\n");

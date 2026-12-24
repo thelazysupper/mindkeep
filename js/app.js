@@ -1143,31 +1143,40 @@
         let completedReceiptTask = false;
         if (result.intent === "payslip" && Array.isArray(result.payslips) && result.payslips.length > 0) {
           if (!Array.isArray(state.payslips)) state.payslips = [];
+          const yrCounts = {};
           for (let idx = 0; idx < result.payslips.length; idx++) {
             const extracted = result.payslips[idx];
             const linkedAtt = attachments[idx] || (attachments.length === 1 ? attachments[0] : null);
+            const derivedYear = /^\d{4}/.test(extracted.period || "")
+              ? extracted.period.slice(0, 4)
+              : /^\d{4}/.test(extracted.date || "")
+              ? extracted.date.slice(0, 4)
+              : extracted.taxYear || state.activeTaxYear;
             const payslip = {
               id: Data.createId("psl"),
               ...extracted,
+              taxYear: ["2024", "2025", "2026"].includes(derivedYear) ? derivedYear : extracted.taxYear || state.activeTaxYear,
               attachment: linkedAtt ? { name: linkedAtt.name, type: linkedAtt.type, dataUrl: linkedAtt.dataUrl } : null,
               createdAt: Date.now() + idx,
             };
-            if (linkedAtt && Files) {
-              Files.saveFile(payslip.id, linkedAtt);
-            }
-            state.payslips.unshift(payslip);
+            const savedSlip = upsertPayslip(payslip, linkedAtt);
+            yrCounts[savedSlip.taxYear] = (yrCounts[savedSlip.taxYear] || 0) + 1;
             state.messages.push({
               id: Data.createId("msg"),
               role: "assistant",
               text: idx === 0 ? escapeHtml(result.reply) : "",
-              payslipId: payslip.id,
+              payslipId: savedSlip.id,
               createdAt: Date.now() + idx + 1,
             });
           }
+          const breakdown = Object.entries(yrCounts)
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([y, c]) => `${y}: ${c}`)
+            .join(" · ");
           showToast(
             result.payslips.length === 1
               ? `Lønnsslipp lagret (${result.payslips[0].period})`
-              : `${result.payslips.length} lønnsslipper lagret`
+              : `${result.payslips.length} lønnsslipper lagret (${breakdown})`
           );
         } else if (result.intent === "receipt" && result.receipts.length > 0) {
           completedReceiptTask = true;
@@ -1560,11 +1569,28 @@
       })
       .join("");
 
+    const allYearCounts = new Map();
+    for (const p of state.payslips) {
+      const y = String(p.taxYear || state.activeTaxYear);
+      allYearCounts.set(y, (allYearCounts.get(y) || 0) + 1);
+    }
+    const availableYears = Array.from(allYearCounts.keys()).sort().reverse();
+    if (!availableYears.includes(state.activeTaxYear)) availableYears.unshift(state.activeTaxYear);
+    const yearPillsHtml =
+      availableYears.length > 1
+        ? `<div class="payslip-year-pills">${availableYears
+            .map(
+              (y) =>
+                `<button type="button" class="currency-chip ${y === state.activeTaxYear ? "is-active" : ""}" data-switch-year="${escapeHtml(y)}">${escapeHtml(y)} (${allYearCounts.get(y) || 0})</button>`
+            )
+            .join("")}</div>`
+        : `<span class="ctc-count">${yearPayslips.length} ${yearPayslips.length === 1 ? "lønnsslipp" : "lønnsslipper"}</span>`;
+
     els.payslipsSection.innerHTML = `
       <div class="report-header-row">
         <div class="report-header-left">
           <h3 class="report-section-title">Lønnsslipper (${escapeHtml(state.activeTaxYear)})</h3>
-          <span class="ctc-count">${yearPayslips.length} ${yearPayslips.length === 1 ? "fil" : "filer"}</span>
+          ${yearPillsHtml}
         </div>
         <div class="report-header-actions">
           <button type="button" class="circle-btn circle-btn-sm" data-upload-payslips="1" aria-label="Last opp lønnsslipper" title="Last opp lønnsslipper">
@@ -1588,6 +1614,27 @@
     `;
   }
 
+  function upsertPayslip(entry, att) {
+    if (!Array.isArray(state.payslips)) state.payslips = [];
+    const keyEmployer = (entry.employer || "").trim().toLowerCase();
+    const existingIdx = state.payslips.findIndex(
+      (p) =>
+        p.taxYear === entry.taxYear &&
+        p.period === entry.period &&
+        p.currency === entry.currency &&
+        (p.employer || "").trim().toLowerCase() === keyEmployer
+    );
+    if (existingIdx !== -1 && entry.gross > 0) {
+      const existingId = state.payslips[existingIdx].id;
+      state.payslips[existingIdx] = { ...entry, id: existingId };
+      if (Files && att) Files.saveFile(existingId, att);
+      return state.payslips[existingIdx];
+    }
+    if (Files && att) Files.saveFile(entry.id, att);
+    state.payslips.unshift(entry);
+    return entry;
+  }
+
   async function handlePayslipFilesUpload(fileList) {
     const files = Array.from(fileList || []).filter(
       (f) => f.type.startsWith("image/") || f.type === "application/pdf" || /\.pdf$/i.test(f.name)
@@ -1601,21 +1648,22 @@
     const apiKey = (state.geminiApiKey || "").trim();
     showToast(
       apiKey
-        ? `Leser ${files.length} ${files.length === 1 ? "lønnsslipp" : "lønnsslipper"} med Gemini…`
+        ? `Leser ${files.length} ${files.length === 1 ? "fil" : "filer"} for alle lønnsslipper med Gemini…`
         : `Lagrer ${files.length} ${files.length === 1 ? "lønnsslipp" : "lønnsslipper"}…`
     );
 
     let saved = 0;
+    const yearCounts = {};
     for (const file of files.slice(0, 12)) {
       const att = await readFileAsAttachment(file);
-      let entry = null;
+      let extractedList = [];
 
       if (apiKey && Gemini) {
         try {
           const result = await Gemini.analyze({
             apiKey,
             model: state.geminiModel || Gemini.DEFAULT_MODEL,
-            text: "Les denne lønnsslippen. Sett intent='payslip' og trekk ut arbeidsgiver, periode (YYYY-MM), dato, valuta, bruttolønn, forskuddstrekk/A-skat og utbetalt netto.",
+            text: "Denne filen kan inneholde FLERE lønnsslipper over flere sider (f.eks. fra 2025 til i dag). Sett intent='payslip' og trekk ut HVER ENESTE lønnsslipp/måned som et eget objekt i 'payslips'-arrayen med riktig periode (YYYY-MM), taxYear (YYYY), dato (YYYY-MM-DD), arbeidsgiver, valuta, bruttolønn, forskuddstrekk/A-skat og utbetalt netto.",
             attachments: [att],
             context: {
               categories: Data.CATEGORIES,
@@ -1628,22 +1676,36 @@
               daysSummary: Gemini.buildDaysSummaryText(state.countryDays, state.activeTaxYear),
             },
           });
-          if (result.payslips && result.payslips.length > 0) {
-            entry = {
-              id: Data.createId("psl"),
-              ...result.payslips[0],
-              attachment: { name: att.name, type: att.type, dataUrl: att.dataUrl },
-              createdAt: Date.now(),
-            };
+          if (Array.isArray(result.payslips) && result.payslips.length > 0) {
+            extractedList = result.payslips;
           }
         } catch {
-          entry = null;
+          extractedList = [];
         }
       }
 
-      if (!entry) {
+      if (extractedList.length > 0) {
+        for (let i = 0; i < extractedList.length; i++) {
+          const raw = extractedList[i];
+          const derivedYear = /^\d{4}/.test(raw.period || "")
+            ? raw.period.slice(0, 4)
+            : /^\d{4}/.test(raw.date || "")
+            ? raw.date.slice(0, 4)
+            : raw.taxYear || state.activeTaxYear;
+          const entry = {
+            id: Data.createId("psl"),
+            ...raw,
+            taxYear: ["2024", "2025", "2026"].includes(derivedYear) ? derivedYear : raw.taxYear || state.activeTaxYear,
+            attachment: { name: att.name, type: att.type, dataUrl: att.dataUrl },
+            createdAt: Date.now() + i,
+          };
+          upsertPayslip(entry, att);
+          yearCounts[entry.taxYear] = (yearCounts[entry.taxYear] || 0) + 1;
+          saved += 1;
+        }
+      } else {
         const cleanName = (att.name || "Lønnsslipp").replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ");
-        entry = {
+        const entry = {
           id: Data.createId("psl"),
           employer: cleanName,
           period: state.activeTaxYear + "-" + String(new Date().getMonth() + 1).padStart(2, "0"),
@@ -1660,16 +1722,23 @@
           parsedBy: "manual",
           createdAt: Date.now(),
         };
+        upsertPayslip(entry, att);
+        yearCounts[entry.taxYear] = (yearCounts[entry.taxYear] || 0) + 1;
+        saved += 1;
       }
-
-      if (Files) Files.saveFile(entry.id, att);
-      state.payslips.unshift(entry);
-      saved += 1;
     }
 
     persist();
     if (activeView === "overview") renderOverview();
-    showToast(`${saved} ${saved === 1 ? "lønnsslipp" : "lønnsslipper"} lagret`);
+    const breakdown = Object.entries(yearCounts)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([y, c]) => `${y}: ${c}`)
+      .join(" · ");
+    showToast(
+      breakdown
+        ? `${saved} ${saved === 1 ? "lønnsslipp" : "lønnsslipper"} lagret (${breakdown})`
+        : `${saved} ${saved === 1 ? "lønnsslipp" : "lønnsslipper"} lagret`
+    );
   }
 
   function renderTaxGuidance() {
@@ -2372,6 +2441,15 @@
       const uploadPayslipsBtn = e.target.closest("[data-upload-payslips]");
       if (uploadPayslipsBtn && els.payslipFileInput) {
         els.payslipFileInput.click();
+        return;
+      }
+
+      const switchYearBtn = e.target.closest("[data-switch-year]");
+      if (switchYearBtn) {
+        state.activeTaxYear = switchYearBtn.dataset.switchYear;
+        persist();
+        if (activeView === "overview") renderOverview();
+        showToast(`Viser skatteår ${state.activeTaxYear}`);
         return;
       }
 

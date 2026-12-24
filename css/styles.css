@@ -3991,5 +3991,13 @@ button.dp-cell.is-selected:hover {
   }
 }
 
+.payslip-year-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+
 
 
