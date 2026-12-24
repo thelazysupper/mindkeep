@@ -113,9 +113,9 @@
     const lower = text.toLowerCase().trim();
     const isQuestion =
       lower.endsWith("?") ||
-      /^(show|total|totals|summary|overview|how much|what is|what's|list|help|status|export)\b/.test(lower);
+      /^(show|total|totals|summary|overview|how much|what is|what's|list|help|status|export|vis|totaler|oversikt|overblik|hvor mye|hvor meget|hjelp|hjælp|oppsummering)\b/.test(lower);
     if (isQuestion) {
-      if (/\bhelp\b/.test(lower)) return { type: "help" };
+      if (/\b(help|hjelp|hjælp)\b/.test(lower)) return { type: "help" };
       const curMatch = lower.toUpperCase().match(/\b(NOK|DKK|SEK|EUR|USD|GBP)\b/);
       const catId = detectCategory(lower);
       return {
@@ -131,7 +131,7 @@
     const lower = (text || "").toLowerCase();
     const isTravel =
       category === "travel" ||
-      /\b(flight|fly|sas|norwegian|klm|hotel|hotell|scandic|thon|clarion|airbnb|dsb|vy|train|tog|ferry|dfds|color line|trip|reise|conference|konferanse|copenhagen|københavn|oslo|bergen|trondheim|aarhus|odense|denmark|norway)\b/i.test(
+      /\b(flight|fly|sas|norwegian|klm|hotel|hotell|scandic|thon|clarion|airbnb|dsb|vy|train|tog|ferry|dfds|color line|trip|reise|conference|konferanse|copenhagen|københavn|oslo|bergen|trondheim|aarhus|odense|denmark|norway|danmark|norge)\b/i.test(
         lower
       );
     if (!isTravel) return null;
@@ -172,7 +172,7 @@
       }
     }
 
-    const label = country === "DK" ? "Work trip in Denmark" : "Work trip in Norway";
+    const label = country === "DK" ? "Jobbreise i Danmark" : "Jobbreise i Norge";
     return { country, startDate, endDate, label };
   }
 

@@ -204,9 +204,9 @@
   }
 
   function statusLabel(status) {
-    if (status === "deductible") return "Deductible";
-    if (status === "review") return "Needs review";
-    return "Non-deductible";
+    if (status === "deductible") return "Fradragsberettiget";
+    if (status === "review") return "Til vurdering";
+    return "Ikke fradragsberettiget";
   }
 
   function nextStatus(status) {
@@ -299,7 +299,7 @@
       (f) => f.type.startsWith("image/") || f.type === "application/pdf" || /\.pdf$/i.test(f.name)
     );
     if (!files.length) {
-      showToast("Please select an image or PDF receipt");
+      showToast("Velg et bilde eller en PDF-fil");
       return;
     }
     for (const file of files.slice(0, 5)) {
@@ -410,7 +410,7 @@
 
   function updateGeminiStatusPill() {
     const hasKey = Boolean((state.geminiApiKey || "").trim());
-    els.geminiStatusPill.textContent = hasKey ? "Connected" : "Not set";
+    els.geminiStatusPill.textContent = hasKey ? "Tilkoblet" : "Ikke satt";
     els.geminiStatusPill.classList.toggle("is-connected", hasKey);
   }
 
@@ -419,7 +419,7 @@
     if (state.taxProfile?.ruleSummary) {
       els.personalizeStatusSub.textContent = state.taxProfile.ruleSummary;
     } else {
-      els.personalizeStatusSub.textContent = "Set your tax rule & filing plan";
+      els.personalizeStatusSub.textContent = "Sett din skatteregel og fordeling";
     }
   }
 
@@ -472,7 +472,7 @@
     els.viewerSubtitle.textContent = `${Data.formatMoney(r.amount, r.currency)} · ${Data.formatDateShort(r.date)} · ${cat.name}`;
     els.viewerOpenTabBtn.classList.add("is-hidden");
     els.viewerDownloadBtn.classList.add("is-hidden");
-    els.viewerBody.innerHTML = `<div class="vds-missing-file" style="padding:40px 20px;">Loading receipt…</div>`;
+    els.viewerBody.innerHTML = `<div class="vds-missing-file" style="padding:40px 20px;">Laster kvittering…</div>`;
 
     els.receiptViewerBackdrop.classList.remove("is-hidden");
     els.receiptViewerBackdrop.setAttribute("aria-hidden", "false");
@@ -510,7 +510,7 @@
     els.viewerBody.innerHTML = `
       <div class="viewer-digital-sheet">
         <div class="vds-amount-block">
-          <span class="vds-label">Total Paid</span>
+          <span class="vds-label">Totalt betalt</span>
           <span class="vds-amount">${escapeHtml(Data.formatMoney(r.amount, r.currency))}</span>
         </div>
         <div class="vds-grid">
@@ -519,7 +519,7 @@
             <span class="vds-val">${escapeHtml(Data.formatDateShort(r.date))}</span>
           </div>
           <div class="vds-field">
-            <span class="vds-label">Tax Year</span>
+            <span class="vds-label">Skatteår</span>
             <span class="vds-val">${escapeHtml(r.taxYear)}</span>
           </div>
           <div class="vds-field">
@@ -527,7 +527,7 @@
             <span class="vds-val">${escapeHtml(cat.name)}</span>
           </div>
           <div class="vds-field">
-            <span class="vds-label">Tax Status</span>
+            <span class="vds-label">Skattestatus</span>
             <span class="vds-val">${escapeHtml(statusLabel(r.status))}</span>
           </div>
         </div>
@@ -548,13 +548,13 @@
      ------------------------------------------------------------------------ */
 
   const PERSONALIZE_EXAMPLE =
-    "I live in Denmark, have a Norwegian employer and need an overview and tracking of my bills for tax documentation. I am 70% in Denmark and 30% in Norway.";
+    "Jeg bor i Danmark, har norsk arbeidsgiver og trenger oversikt og sporing av regningene mine til skattedokumentasjon. Jeg er 70 % i Danmark og 30 % i Norge.";
 
   function renderPersonalizeChat() {
     const msgs = Array.isArray(state.personalizeMessages) ? state.personalizeMessages : [];
     const introHtml = `
       <div class="personalize-intro">
-        <p>Describe your tax situation and goal. Mindkeep will save your rule to classify future receipts and build a tailored <strong>skat.dk</strong> &amp; <strong>skatteetaten.no</strong> tax report checklist.</p>
+        <p>Beskriv skattesituasjonen og målet ditt. Mindkeep lagrer regelen din og tilpasser skatterapporten for <strong>skat.dk</strong> og <strong>skatteetaten.no</strong>.</p>
         <button type="button" class="personalize-example-chip" data-personalize-example="1">
           "${escapeHtml(PERSONALIZE_EXAMPLE)}"
         </button>
@@ -591,11 +591,11 @@
           planHtml = `
             <div class="personalize-plan-card">
               <div class="personalize-plan-head">
-                <span class="ai-badge">${Data.iconSvg("sparkles", "ui-icon-xs")} Active Rule</span>
+                <span class="ai-badge">${Data.iconSvg("sparkles", "ui-icon-xs")} Aktiv regel</span>
                 <span class="summary-count">${escapeHtml(m.plan.ruleSummary)}</span>
               </div>
-              ${dkList ? `<div class="personalize-plan-group"><h4>Denmark — skat.dk</h4><ul class="personalize-plan-list">${dkList}</ul></div>` : ""}
-              ${noList ? `<div class="personalize-plan-group"><h4>Norway — skatteetaten.no</h4><ul class="personalize-plan-list">${noList}</ul></div>` : ""}
+              ${dkList ? `<div class="personalize-plan-group"><h4>Danmark — skat.dk</h4><ul class="personalize-plan-list">${dkList}</ul></div>` : ""}
+              ${noList ? `<div class="personalize-plan-group"><h4>Norge — skatteetaten.no</h4><ul class="personalize-plan-list">${noList}</ul></div>` : ""}
             </div>
           `;
         }
@@ -645,7 +645,7 @@
       id: thinkId,
       role: "assistant",
       thinking: true,
-      text: (state.geminiApiKey || "").trim() ? "Building your personalized tax plan with Gemini…" : "Saving rule & building checklist…",
+      text: (state.geminiApiKey || "").trim() ? "Lager skatteregel med Gemini…" : "Lagrer regel…",
       createdAt: Date.now(),
     });
     renderPersonalizeChat();
@@ -676,7 +676,7 @@
       updatePersonalizeStatus();
       renderPersonalizeChat();
       if (activeView === "overview") renderOverview();
-      showToast("Personal tax rule saved");
+      showToast("Skatteregel lagret");
     } catch (err) {
       state.personalizeMessages = state.personalizeMessages.filter((m) => m.id !== thinkId);
       const fallback = Gemini.buildLocalTaxPlan(goalText);
@@ -699,11 +699,11 @@
     if (!modalAttachment) {
       els.modalAttachmentPreview.classList.add("is-hidden");
       els.modalAttachmentPreview.innerHTML = "";
-      els.modalFileLabel.textContent = "Attach image or PDF receipt";
+      els.modalFileLabel.textContent = "Legg ved bilde eller PDF";
       return;
     }
     els.modalAttachmentPreview.classList.remove("is-hidden");
-    els.modalFileLabel.textContent = "Replace attached file";
+    els.modalFileLabel.textContent = "Bytt vedlagt fil";
     els.modalAttachmentPreview.innerHTML = `
       ${
         modalAttachment.dataUrl
@@ -714,7 +714,7 @@
         <strong>${escapeHtml(modalAttachment.name)}</strong>
         <span>${modalAttachment.type === "application/pdf" ? "PDF document" : "Image attachment"}</span>
       </div>
-      <button type="button" class="text-link-btn" id="removeModalAttachmentBtn">Remove</button>
+      <button type="button" class="text-link-btn" id="removeModalAttachmentBtn">Fjern</button>
     `;
     const rm = $("removeModalAttachmentBtn");
     if (rm) {
@@ -728,7 +728,7 @@
   function openReceiptModal(existing = null, prefillDraft = null) {
     closeAllMenus();
     if (existing) {
-      els.receiptModalTitle.textContent = "Edit Receipt";
+      els.receiptModalTitle.textContent = "Rediger kvittering";
       els.entryId.value = existing.id;
       els.entryMerchant.value = existing.merchant || "";
       els.entryAmount.value = existing.amount ? String(existing.amount) : "";
@@ -741,7 +741,7 @@
       modalAttachment = existing.attachment ? { ...existing.attachment } : null;
       els.deleteEntryBtn.classList.remove("is-hidden");
     } else {
-      els.receiptModalTitle.textContent = "Add Receipt";
+      els.receiptModalTitle.textContent = "Legg til kvittering";
       els.entryId.value = "";
       els.entryMerchant.value = prefillDraft?.merchant || "";
       els.entryAmount.value = prefillDraft?.amount ? String(prefillDraft.amount) : "";
@@ -828,15 +828,15 @@
             data-toggle-status="${escapeHtml(receipt.id)}"
             title="Tap to change tax status"
           >${statusLabel(receipt.status)}</button>
-          ${receipt.parsedBy === "gemini" ? `<span class="ai-badge">${Data.iconSvg("sparkles", "ui-icon-xs")} Read by Gemini</span>` : ""}
+          ${receipt.parsedBy === "gemini" ? `<span class="ai-badge">${Data.iconSvg("sparkles", "ui-icon-xs")} Lest av Gemini</span>` : ""}
         </div>
         <div class="receipt-card-actions">
           <div class="card-action-group">
-            <button type="button" class="text-link-btn is-accent" data-view-receipt="${escapeHtml(receipt.id)}">View receipt</button>
-            <button type="button" class="text-link-btn" data-edit-receipt="${escapeHtml(receipt.id)}">Edit</button>
-            <button type="button" class="text-link-btn" data-delete-receipt="${escapeHtml(receipt.id)}">Remove</button>
+            <button type="button" class="text-link-btn is-accent" data-view-receipt="${escapeHtml(receipt.id)}">Se kvittering</button>
+            <button type="button" class="text-link-btn" data-edit-receipt="${escapeHtml(receipt.id)}">Rediger</button>
+            <button type="button" class="text-link-btn" data-delete-receipt="${escapeHtml(receipt.id)}">Fjern</button>
           </div>
-          <button type="button" class="text-link-btn is-accent" data-goto-overview="${escapeHtml(receipt.currency)}">Overview →</button>
+          <button type="button" class="text-link-btn is-accent" data-goto-overview="${escapeHtml(receipt.currency)}">Oversikt →</button>
         </div>
       </div>
     `;
@@ -849,7 +849,7 @@
           <div class="summary-card-head">
             <span>${escapeHtml(summary.title)}</span>
           </div>
-          <p class="msg-assistant-text" style="padding:0">No matching receipts found for ${escapeHtml(state.activeTaxYear)}.</p>
+          <p class="msg-assistant-text" style="padding:0">Fant ingen kvitteringer for ${escapeHtml(state.activeTaxYear)}.</p>
         </div>
       `;
     }
@@ -857,7 +857,7 @@
       <div class="chat-summary-card">
         <div class="summary-card-head">
           <span>${escapeHtml(summary.title)}</span>
-          <span>Divided by currency</span>
+          <span>Delt per valuta</span>
         </div>
         ${summary.groups
           .map(
@@ -872,8 +872,8 @@
           )
           .join("")}
         <div class="receipt-card-actions" style="border-top:none;padding-top:2px;">
-          <span class="summary-count">Currencies are never combined</span>
-          <button type="button" class="text-link-btn is-accent" data-goto-overview="ALL">Open Overview →</button>
+          <span class="summary-count">Valutaer slås aldri sammen</span>
+          <button type="button" class="text-link-btn is-accent" data-goto-overview="ALL">Åpne Oversikt →</button>
         </div>
       </div>
     `;
@@ -915,7 +915,7 @@
             <div class="msg-row is-assistant">
               <div class="msg-thinking">
                 <span class="thinking-dot" aria-hidden="true"></span>
-                <span>${escapeHtml(msg.text || "Reading with Gemini…")}</span>
+                <span>${escapeHtml(msg.text || "Leser med Gemini…")}</span>
               </div>
             </div>
           `;
@@ -943,13 +943,13 @@
             s.startDate === s.endDate
               ? Data.formatDateShort(s.startDate)
               : `${Data.formatDateShort(s.startDate)} – ${Data.formatDateShort(s.endDate)}`;
-          const countLabel = `${days.length} ${days.length === 1 ? "day" : "days"}`;
+          const countLabel = `${days.length} ${days.length === 1 ? "dag" : "dager"}`;
           suggestHtml = `
             <div class="travel-suggest-card">
               <div class="travel-suggest-left">
                 <span class="travel-suggest-icon" aria-hidden="true">${Data.iconSvg("map-pin", "ui-icon-md")}</span>
                 <div class="travel-suggest-copy">
-                  <span class="travel-suggest-title">Add working location: ${escapeHtml(meta.name)}</span>
+                  <span class="travel-suggest-title">Legg til arbeidssted: ${escapeHtml(meta.name)}</span>
                   <span class="travel-suggest-sub">${escapeHtml(dateLabel)} · ${escapeHtml(countLabel)}</span>
                 </div>
               </div>
@@ -958,7 +958,7 @@
                   s.added
                     ? `<button type="button" class="btn-pill-sm is-added" data-goto-days="1">${Data.iconSvg("check", "ui-icon-xs")} Added</button>`
                     : `<button type="button" class="btn-pill-sm" data-apply-travel="${escapeHtml(msg.id)}">${Data.iconSvg("calendar-days", "ui-icon-xs")} Add to Days</button>
-                       <button type="button" class="text-link-btn" data-dismiss-travel="${escapeHtml(msg.id)}">Dismiss</button>`
+                       <button type="button" class="text-link-btn" data-dismiss-travel="${escapeHtml(msg.id)}">Avvis</button>`
                 }
               </div>
             </div>
@@ -1010,7 +1010,7 @@
         thinking: true,
         text: attachments.length
           ? `Reading ${attachments.length === 1 ? attachments[0].name : `${attachments.length} files`} with Gemini…`
-          : "Thinking with Gemini…",
+          : "Tenker med Gemini…",
         createdAt: Date.now(),
       });
       renderChat();
@@ -1220,13 +1220,13 @@
 
     els.overviewSubtitle.textContent = `${state.activeTaxYear} · ${scopedReceipts.length} ${
       scopedReceipts.length === 1 ? "document" : "documents"
-    } · Strictly divided by currency`;
+    } · Delt per valuta`;
     els.deductibleToggle.classList.toggle("is-active", overviewDeductibleOnly);
     els.deductibleToggle.setAttribute("aria-pressed", String(overviewDeductibleOnly));
 
     // Currency filter pills
     const filterButtons = [
-      `<button type="button" class="currency-chip ${overviewCurrencyFilter === "ALL" ? "is-active" : ""}" data-filter-cur="ALL">All (divided)</button>`,
+      `<button type="button" class="currency-chip ${overviewCurrencyFilter === "ALL" ? "is-active" : ""}" data-filter-cur="ALL">Alle (delt)</button>`,
       ...availableCurrencies.map(
         (cur) =>
           `<button type="button" class="currency-chip ${overviewCurrencyFilter === cur ? "is-active" : ""}" data-filter-cur="${escapeHtml(cur)}">${escapeHtml(cur)}</button>`
@@ -1239,13 +1239,13 @@
       els.categoriesWrapper.classList.remove("is-multi-col");
       els.categoriesWrapper.innerHTML = `
         <div class="overview-empty">
-          <h3>No receipts for ${escapeHtml(state.activeTaxYear)}</h3>
+          <h3>Ingen kvitteringer for ${escapeHtml(state.activeTaxYear)}</h3>
           <p>${
             overviewDeductibleOnly
               ? "Try turning off the deductible filter, or add a receipt in Chat."
               : "Send a receipt photo, PDF, or expense message in Chat to start collecting documentation."
           }</p>
-          <button type="button" class="btn-primary" id="emptyGoChatBtn">Add first receipt</button>
+          <button type="button" class="btn-primary" id="emptyGoChatBtn">Legg til første kvittering</button>
         </div>
       `;
       const btn = $("emptyGoChatBtn");
@@ -1269,7 +1269,7 @@
             </div>
             <div class="ctc-amount">${escapeHtml(Data.formatMoney(g.total, g.currency))}</div>
             <div class="ctc-foot">
-              <span>Deductible</span>
+              <span>Fradragsberettiget</span>
               <span class="ctc-deductible">${escapeHtml(Data.formatMoney(g.deductibleTotal, g.currency))}</span>
             </div>
           </button>
@@ -1294,7 +1294,7 @@
                 type="button"
                 class="cat-row"
                 data-open-vault-filter="${escapeHtml(`${g.currency} ${cb.category.name}`)}"
-                title="Open receipts in Vault"
+                title="Åpne kvitteringer i arkivet"
               >
                 <div class="cat-row-top">
                   <div class="cat-row-left">
@@ -1320,7 +1320,7 @@
             <div class="currency-section-head">
               <div class="csh-left">
                 <span class="cur-badge" data-cur="${escapeHtml(g.currency)}">${escapeHtml(g.currency)}</span>
-                <h3 class="csh-title">Categories</h3>
+                <h3 class="csh-title">Kategorier</h3>
               </div>
               <span class="csh-total">${escapeHtml(Data.formatMoney(g.total, g.currency))}</span>
             </div>
@@ -1363,7 +1363,7 @@
               </div>
               <div class="report-line-right">
                 <span class="report-line-value">${escapeHtml(e.value)}</span>
-                <button type="button" class="report-copy-btn" data-copy-report="${escapeHtml(copyText)}" aria-label="Copy ${escapeHtml(e.label)}" title="Copy">
+                <button type="button" class="report-copy-btn" data-copy-report="${escapeHtml(copyText)}" aria-label="Copy ${escapeHtml(e.label)}" title="Kopier">
                   ${Data.iconSvg("copy", "ui-icon-xs")}
                 </button>
               </div>
@@ -1376,7 +1376,7 @@
     els.taxGuidanceSection.innerHTML = `
       <div class="report-header-row">
         <div class="report-header-left">
-          <h3 class="report-section-title">Tax report (${escapeHtml(state.activeTaxYear)})</h3>
+          <h3 class="report-section-title">Skatterapport (${escapeHtml(state.activeTaxYear)})</h3>
           <span class="report-headline-pill">${escapeHtml(report.headline)}</span>
         </div>
         <div class="report-header-actions">
@@ -1384,13 +1384,13 @@
             hasKey
               ? `<button type="button" class="soft-pill-btn viewer-pill-btn" data-refresh-report="1">
                   ${Data.iconSvg("refresh-cw", "ui-icon-xs")}
-                  <span>${report.source === "gemini" ? "Updated" : "Refresh"}</span>
+                  <span>${report.source === "gemini" ? "Oppdatert" : "Oppdater"}</span>
                 </button>`
               : ""
           }
           <button type="button" class="soft-pill-btn viewer-pill-btn" data-open-personalize="1">
             ${Data.iconSvg("sliders-horizontal", "ui-icon-xs")}
-            <span>${state.taxProfile ? "Rule" : "Personalize"}</span>
+            <span>${state.taxProfile ? "Regel" : "Tilpass"}</span>
           </button>
         </div>
       </div>
@@ -1408,7 +1408,7 @@
             </a>
           </div>
           <div class="report-lines-list">
-            ${renderEntryRows(report.dkEntries, "No DKK receipts or DK days logged yet.")}
+            ${renderEntryRows(report.dkEntries, "Ingen DKK-kvitteringer eller DK-dager registrert ennå.")}
           </div>
         </div>
 
@@ -1424,7 +1424,7 @@
             </a>
           </div>
           <div class="report-lines-list">
-            ${renderEntryRows(report.noEntries, "No NOK receipts or NO days logged yet.")}
+            ${renderEntryRows(report.noEntries, "Ingen NOK-kvitteringer eller NO-dager registrert ennå.")}
           </div>
         </div>
       </div>
@@ -1435,10 +1435,10 @@
   async function refreshTaxReportWithGemini() {
     const apiKey = (state.geminiApiKey || "").trim();
     if (!apiKey || !Gemini) {
-      showToast("Add your Gemini key in Settings first");
+      showToast("Legg inn Gemini-nøkkel i Innstillinger først");
       return;
     }
-    showToast("Updating tax report with Gemini…");
+    showToast("Oppdaterer skatterapport med Gemini…");
     try {
       const summary = await Gemini.generateTaxReport({
         apiKey,
@@ -1452,7 +1452,7 @@
       state.taxReportSummary = { ...summary, taxYear: state.activeTaxYear };
       persist();
       renderTaxGuidance();
-      showToast("Tax report updated");
+      showToast("Skatterapport oppdatert");
     } catch (err) {
       showToast(`Couldn't refresh (${err.message})`);
     }
@@ -1494,7 +1494,7 @@
     const noPct = counts.total > 0 ? Math.round((counts.no / counts.total) * 100) : 0;
     const otherPct = counts.total > 0 ? Math.max(0, 100 - dkPct - noPct) : 0;
 
-    els.daysSubtitle.textContent = `${year} · ${counts.total} logged ${counts.total === 1 ? "day" : "days"} for tax documentation`;
+    els.daysSubtitle.textContent = `${year} · ${counts.total} registrerte ${counts.total === 1 ? "dag" : "dager"} for skattedokumentasjon`;
 
     els.daysSummaryGrid.classList.toggle("has-other", counts.other > 0);
     els.daysSummaryGrid.innerHTML = `
@@ -1504,7 +1504,7 @@
           <span class="ctc-count">Denmark</span>
         </div>
         <div class="days-card-value">${counts.dk} <span style="font-size:0.55em;font-weight:500;color:var(--text-muted)">days</span></div>
-        <div class="days-card-sub">${counts.total ? `${dkPct}% of logged days` : "No days yet"}</div>
+        <div class="days-card-sub">${counts.total ? `${dkPct}% av registrerte dager` : "Ingen dager ennå"}</div>
       </div>
       <div class="days-summary-card">
         <div class="days-card-head">
@@ -1512,7 +1512,7 @@
           <span class="ctc-count">Norway</span>
         </div>
         <div class="days-card-value">${counts.no} <span style="font-size:0.55em;font-weight:500;color:var(--text-muted)">days</span></div>
-        <div class="days-card-sub">${counts.total ? `${noPct}% of logged days` : "No days yet"}</div>
+        <div class="days-card-sub">${counts.total ? `${noPct}% av registrerte dager` : "Ingen dager ennå"}</div>
       </div>
       ${
         counts.other > 0
@@ -1522,7 +1522,7 @@
                 <span class="ctc-count">Abroad</span>
               </div>
               <div class="days-card-value">${counts.other} <span style="font-size:0.55em;font-weight:500;color:var(--text-muted)">days</span></div>
-              <div class="days-card-sub">${otherPct}% of logged days</div>
+              <div class="days-card-sub">${otherPct}% av registrerte dager</div>
             </div>`
           : ""
       }
@@ -1532,7 +1532,7 @@
     els.daysRatioCard.innerHTML = `
       <div class="ratio-head">
         <span>${targetRule}</span>
-        <span>${counts.total ? `${dkPct}% DK · ${noPct}% NO${counts.other ? ` · ${otherPct}% Other` : ""}` : "Tap calendar days below"}</span>
+        <span>${counts.total ? `${dkPct}% DK · ${noPct}% NO${counts.other ? ` · ${otherPct}% Other` : ""}` : "Trykk på dager i kalenderen"}</span>
       </div>
       <div class="ratio-bar" role="img" aria-label="Country day distribution">
         ${counts.dk ? `<div class="ratio-seg is-dk" style="width:${dkPct}%"></div>` : ""}
@@ -1542,7 +1542,7 @@
     `;
 
     const monthDate = new Date(calendarYear, calendarMonth, 1);
-    els.calMonthTitle.textContent = monthDate.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+    els.calMonthTitle.textContent = monthDate.toLocaleDateString("nb-NO", { month: "long", year: "numeric" });
 
     const firstWeekday = (monthDate.getDay() + 6) % 7; // Monday = 0
     const daysInMonth = new Date(calendarYear, calendarMonth + 1, 0).getDate();
@@ -1609,7 +1609,7 @@
       .filter(([iso]) => iso.startsWith(`${calendarYear}-`))
       .sort(([a], [b]) => a.localeCompare(b));
     if (!entries.length) {
-      showToast(`No days logged in ${calendarYear}`);
+      showToast(`Ingen dager registrert i ${calendarYear}`);
       return;
     }
     const lines = ["Date,Country Code,Country"];
@@ -1644,11 +1644,11 @@
     els.vaultCountLabel.textContent = query
       ? `${list.length} matching`
       : yearCount === totalCount
-      ? `${totalCount} ${totalCount === 1 ? "document" : "documents"} stored`
+      ? `${totalCount} ${totalCount === 1 ? "dokument" : "dokumenter"} lagret`
       : `${yearCount} in ${state.activeTaxYear} · ${totalCount} total`;
 
     if (!list.length) {
-      els.vaultList.innerHTML = `<p class="msg-assistant-text" style="text-align:center;margin-top:24px;">No matching documents.</p>`;
+      els.vaultList.innerHTML = `<p class="msg-assistant-text" style="text-align:center;margin-top:24px;">Ingen treff.</p>`;
       return;
     }
 
@@ -1698,11 +1698,11 @@
       .sort((a, b) => a.currency.localeCompare(b.currency) || (b.date || "").localeCompare(a.date || ""));
 
     if (!rows.length) {
-      showToast("No receipts to export");
+      showToast("Ingen kvitteringer å eksportere");
       return;
     }
 
-    const header = ["Date", "Tax Year", "Merchant", "Category", "Currency", "Amount", "Tax Status", "Attachment", "Note"];
+    const header = ["Date", "Skatteår", "Merchant", "Category", "Currency", "Amount", "Skattestatus", "Attachment", "Note"];
     const csvCell = (val) => `"${String(val ?? "").replace(/"/g, '""')}"`;
     const lines = [header.map(csvCell).join(",")];
     for (const r of rows) {
@@ -1735,7 +1735,7 @@
       JSON.stringify(safeBackup, null, 2),
       "application/json"
     );
-    showToast("Downloaded JSON backup");
+    showToast("Sikkerhetskopi lastet ned");
   }
 
   /* ------------------------------------------------------------------------
@@ -1839,7 +1839,7 @@
       const country = els.rangeCountry.value;
       const days = Data.expandDateRange(els.rangeStart.value, els.rangeEnd.value);
       if (!days.length) {
-        showToast("Please select valid dates");
+        showToast("Velg gyldige datoer");
         return;
       }
       if (!state.countryDays || typeof state.countryDays !== "object") state.countryDays = {};
@@ -1855,8 +1855,8 @@
       renderDays();
       showToast(
         country === "CLEAR"
-          ? `Cleared ${days.length} ${days.length === 1 ? "day" : "days"}`
-          : `Logged ${days.length} ${days.length === 1 ? "day" : "days"} in ${Data.COUNTRY_META[country]?.name || country}`
+          ? `Cleared ${days.length} ${days.length === 1 ? "dag" : "dager"}`
+          : `Logged ${days.length} ${days.length === 1 ? "dag" : "dager"} in ${Data.COUNTRY_META[country]?.name || country}`
       );
     });
 
@@ -1920,7 +1920,7 @@
       persist();
       closeAllMenus();
       if (activeView === "overview") renderOverview();
-      showToast(`Switched to ${state.activeTaxYear} tax year`);
+      showToast(`Byttet til skatteår ${state.activeTaxYear}`);
     });
 
     els.menuUploadFile.addEventListener("click", () => {
@@ -2030,7 +2030,7 @@
         const text = copyReportBtn.dataset.copyReport || "";
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(text).then(
-            () => showToast("Copied to clipboard"),
+            () => showToast("Kopiert til utklippstavle"),
             () => showToast(text)
           );
         } else {
@@ -2057,7 +2057,7 @@
           renderChat();
           if (activeView === "days") renderDays();
           showToast(
-            `Added ${days.length} ${days.length === 1 ? "day" : "days"} in ${Data.COUNTRY_META[s.country]?.name || s.country}`
+            `Added ${days.length} ${days.length === 1 ? "dag" : "dager"} in ${Data.COUNTRY_META[s.country]?.name || s.country}`
           );
         }
         return;
@@ -2107,7 +2107,7 @@
         persist();
         renderChat();
         if (activeView === "overview") renderOverview();
-        showToast("Receipt removed");
+        showToast("Kvittering fjernet");
         return;
       }
 
@@ -2150,7 +2150,7 @@
       const id = els.entryId.value;
       const amount = Number.parseFloat(els.entryAmount.value);
       if (!Number.isFinite(amount) || amount <= 0) {
-        showToast("Please enter a valid positive amount");
+        showToast("Skriv inn et gyldig beløp");
         els.entryAmount.focus();
         return;
       }
@@ -2172,7 +2172,7 @@
         const idx = state.receipts.findIndex((r) => r.id === id);
         if (idx !== -1) {
           state.receipts[idx] = { ...state.receipts[idx], ...payload };
-          showToast("Receipt updated");
+          showToast("Kvittering oppdatert");
         }
       } else {
         const created = {
@@ -2215,7 +2215,7 @@
       renderChat();
       if (activeView === "overview") renderOverview();
       if (els.vaultDrawer.classList.contains("is-open")) renderVault();
-      showToast("Receipt deleted");
+      showToast("Kvittering slettet");
     });
 
     // Receipt Viewer Modal
@@ -2239,7 +2239,7 @@
       renderChat();
       if (activeView === "overview") renderOverview();
       if (els.vaultDrawer.classList.contains("is-open")) renderVault();
-      showToast("Receipt deleted");
+      showToast("Kvittering slettet");
     });
     els.viewerOpenTabBtn.addEventListener("click", () => {
       if (!activeViewerDownload?.url) return;
@@ -2287,7 +2287,7 @@
     els.defaultCurrencySelect.addEventListener("change", () => {
       state.defaultCurrency = els.defaultCurrencySelect.value;
       persist();
-      showToast(`Default currency set to ${state.defaultCurrency}`);
+      showToast(`Standardvaluta satt til ${state.defaultCurrency}`);
     });
     els.geminiApiKeyInput.addEventListener("input", () => {
       state.geminiApiKey = els.geminiApiKeyInput.value.trim();
@@ -2297,14 +2297,14 @@
     els.geminiModelSelect.addEventListener("change", () => {
       state.geminiModel = els.geminiModelSelect.value;
       persist();
-      showToast(`Gemini model set to ${state.geminiModel}`);
+      showToast(`Gemini-modell satt til ${state.geminiModel}`);
     });
     els.clearGeminiKeyBtn.addEventListener("click", () => {
       state.geminiApiKey = "";
       els.geminiApiKeyInput.value = "";
       updateGeminiStatusPill();
       persist();
-      showToast("Gemini API key cleared");
+      showToast("Gemini API-nøkkel fjernet");
     });
     els.exportJsonBtn.addEventListener("click", exportJson);
     els.clearChatBtn.addEventListener("click", () => {
@@ -2312,7 +2312,7 @@
       persist();
       renderChat();
       closeProfileModal();
-      showToast("Chat history cleared");
+      showToast("Chatlogg tømt");
     });
     els.resetSampleBtn.addEventListener("click", () => {
       state.receipts = Data.createSampleReceipts();
@@ -2322,7 +2322,7 @@
       renderChat();
       if (activeView === "overview") renderOverview();
       closeProfileModal();
-      showToast("Sample tax receipts restored");
+      showToast("Eksempelkvitteringer gjenopprettet");
     });
     els.clearAllDataBtn.addEventListener("click", () => {
       state.receipts = [];
@@ -2332,7 +2332,7 @@
       renderChat();
       if (activeView === "overview") renderOverview();
       closeProfileModal();
-      showToast("All receipts deleted");
+      showToast("Alle kvitteringer slettet");
     });
 
     // Lightbox

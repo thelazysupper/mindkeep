@@ -97,7 +97,7 @@
       "- Choose the single best category ID from the list below:",
       catList,
       "- Mark status as 'deductible' for clearly work/tax-relevant expenses (home office, software, work travel, commute, union dues, charity, work equipment), 'review' if ambiguous or missing an amount, and 'personal' if clearly non-deductible.",
-      "- Keep replies short, calm, and factual. Do not use emojis.",
+      "- Always respond in Norwegian Bokmål (or Danish if the user writes in Danish). Keep replies short, calm, and factual. Do not use emojis.",
       "",
       "Current user vault snapshot (strictly divided by currency):",
       summaryText || "No receipts logged yet.",
@@ -462,11 +462,11 @@
       else if (code === "OTHER") other++;
     }
     const total = dk + no + other;
-    if (!total) return "No country days logged yet.";
+    if (!total) return "Ingen dager registrert ennå.";
     const dkPct = Math.round((dk / total) * 100);
     const noPct = Math.round((no / total) * 100);
     const otherPct = Math.max(0, 100 - dkPct - noPct);
-    return `${total} total (${dk} DK / ${dkPct}%, ${no} NO / ${noPct}%${other ? `, ${other} Other / ${otherPct}%` : ""})`;
+    return `${total} totalt (${dk} DK / ${dkPct}%, ${no} NO / ${noPct}%${other ? `, ${other} Annet / ${otherPct}%` : ""})`;
   }
 
   /**
@@ -499,14 +499,14 @@
 
     if (totalDays > 0) {
       dkEntries.push({
-        label: "Workdays split",
-        field: "Form 04.012",
-        value: `${dkDays} days DK (${dkPct}%) / ${noDays} days NO (${noPct}%)`,
+        label: "Fordeling arbeidsdager",
+        field: "Blankett 04.012",
+        value: `${dkDays} dager DK (${dkPct}%) / ${noDays} dager NO (${noPct}%)`,
       });
       noEntries.push({
-        label: "Days in Norway",
+        label: "Dager i Norge",
         field: "Skattemeldingen",
-        value: `${noDays} days (${noPct}% of ${totalDays} logged)`,
+        value: `${noDays} dager (${noPct}% av ${totalDays} registrerte)`,
       });
     }
 
@@ -515,8 +515,8 @@
     if (dkkUnion > 0) {
       const capped = Math.min(dkkUnion, 7000);
       dkEntries.push({
-        label: "Union dues",
-        field: "Box 50 / 04.012",
+        label: "Fagforeningskontingent",
+        field: "Rubrik 50 / 04.012",
         value: dataHelper.formatMoney(capped, "DKK"),
       });
     }
@@ -524,8 +524,8 @@
     if (dkkTravel > 0) {
       const capped = Math.min(dkkTravel, 34400);
       dkEntries.push({
-        label: "Work travel",
-        field: "Travel deduction",
+        label: "Rejsefradrag",
+        field: "skat.dk · Rejse",
         value: dataHelper.formatMoney(capped, "DKK"),
       });
     }
@@ -533,16 +533,16 @@
     if (dkkCharity > 0) {
       const capped = Math.min(dkkCharity, 20000);
       dkEntries.push({
-        label: "Donations",
-        field: "Approved charity",
+        label: "Velgørenhed",
+        field: "Godkendte foreninger",
         value: dataHelper.formatMoney(capped, "DKK"),
       });
     }
     const dkkWorkOther = sumBy("DKK", ["education", "software", "equipment", "home-office"]);
     if (dkkWorkOther > 0) {
       dkEntries.push({
-        label: "Work expenses (review)",
-        field: "Documentation",
+        label: "Arbejdsudgifter (tjek)",
+        field: "Dokumentation",
         value: dataHelper.formatMoney(dkkWorkOther, "DKK"),
       });
     }
@@ -568,15 +568,15 @@
     if (nokCharity >= 500) {
       noEntries.push({
         label: "Gavefradrag",
-        field: "Approved orgs",
+        field: "Godkjente org.",
         value: dataHelper.formatMoney(Math.min(nokCharity, 25000), "NOK"),
       });
     }
     const nokMinste = sumBy("NOK", ["home-office", "equipment", "software", "education"]);
     if (nokMinste > 0) {
       noEntries.push({
-        label: "Keep vs minstefradrag",
-        field: "Actual costs",
+        label: "Hold vs. minstefradrag",
+        field: "Faktiske kostnader",
         value: dataHelper.formatMoney(nokMinste, "NOK"),
       });
     }
@@ -584,10 +584,10 @@
     // Separate EUR note if present (never converted!)
     const eurTotal = sumBy("EUR", ["home-office", "equipment", "software", "education", "travel", "commute", "union", "charity", "health", "other"]);
     const otherCurrencyNote =
-      eurTotal > 0 ? `Also tracked: ${dataHelper.formatMoney(eurTotal, "EUR")} deductible (keep separate from NOK/DKK).` : "";
+      eurTotal > 0 ? `Også registrert: ${dataHelper.formatMoney(eurTotal, "EUR")} fradragsberettiget (holdes adskilt fra NOK/DKK).` : "";
 
     return {
-      headline: taxProfile?.ruleSummary || (totalDays ? `${dkPct}% DK · ${noPct}% NO` : `${activeTaxYear} report`),
+      headline: taxProfile?.ruleSummary || (totalDays ? `${dkPct}% DK · ${noPct}% NO` : `Rapport ${activeTaxYear}`),
       dkEntries,
       noEntries,
       otherCurrencyNote,

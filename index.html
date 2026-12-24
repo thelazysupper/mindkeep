@@ -1,16 +1,16 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="nb">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#FAF9F6" />
-  <meta name="description" content="Mindkeep — Collect personal tax receipts and documents via chat, and review divided-currency totals and categories." />
-  <title>Mindkeep — Personal Tax Receipts</title>
+  <meta name="description" content="Mindkeep — Samle skattekvitteringer og dokumenter via chat, med oversikt delt per valuta og dager per land." />
+  <title>Mindkeep — Skattekvitteringer</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,300..800&display=swap" rel="stylesheet" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%231C7C8C'/%3E%3Cpath d='M10 21V11h3l3 5.5L19 11h3v10h-2.4v-6.2L16.9 20h-1.8l-2.7-5.2V21H10z' fill='%23fff'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/styles.css?v=12" />
+  <link rel="stylesheet" href="css/styles.css?v=13" />
 </head>
 <body>
   <div class="app-shell" id="appShell">
@@ -20,14 +20,14 @@
         type="button"
         class="circle-btn"
         id="profileBtn"
-        aria-label="Account and settings"
+        aria-label="Konto og innstillinger"
         aria-haspopup="dialog"
-        title="Account & Settings"
+        title="Konto og innstillinger"
       >
         <span class="avatar-initial" id="avatarInitial">A</span>
       </button>
 
-      <nav class="segmented-control" role="tablist" aria-label="Primary view">
+      <nav class="segmented-control" role="tablist" aria-label="Hovedvisning">
         <div class="segmented-indicator" id="segmentedIndicator" aria-hidden="true"></div>
         <button
           type="button"
@@ -58,7 +58,7 @@
             <rect x="3" y="14" width="7" height="7" rx="1.6" />
             <rect x="14" y="14" width="7" height="7" rx="1.6" />
           </svg>
-          <span>Overview</span>
+          <span>Oversikt</span>
         </button>
         <button
           type="button"
@@ -75,7 +75,7 @@
             <rect width="18" height="18" x="3" y="4" rx="2" />
             <path d="M3 10h18" />
           </svg>
-          <span>Days</span>
+          <span>Dager</span>
         </button>
       </nav>
 
@@ -83,9 +83,9 @@
         type="button"
         class="circle-btn"
         id="vaultBtn"
-        aria-label="Open documents vault"
+        aria-label="Åpne kvitteringsarkiv"
         aria-haspopup="dialog"
-        title="Documents Vault"
+        title="Kvitteringer"
       >
         <svg class="icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M4 20h16a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1Z" />
@@ -111,20 +111,20 @@
           <!-- Calm Empty State matching screenshot aesthetic -->
           <div class="chat-empty" id="chatEmpty">
             <h1 class="wordmark" aria-label="Mindkeep">mindkeep</h1>
-            <div class="quick-prompts" aria-label="Quick actions">
+            <div class="quick-prompts" aria-label="Hurtigvalg">
               <button type="button" class="quick-chip" data-action="upload">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                   <polyline points="17 8 12 3 7 8" />
                   <line x1="12" y1="3" x2="12" y2="15" />
                 </svg>
-                <span>Upload receipt</span>
+                <span>Last opp kvittering</span>
               </button>
-              <button type="button" class="quick-chip" data-prompt="Vy train ticket to Oslo 420 NOK commute">
-                <span>Log travel (NOK)</span>
+              <button type="button" class="quick-chip" data-prompt="Vy togbillett Oslo 420 NOK pendling">
+                <span>Logg reise (NOK)</span>
               </button>
-              <button type="button" class="quick-chip" data-prompt="Show my totals">
-                <span>Show totals</span>
+              <button type="button" class="quick-chip" data-prompt="Vis totaler">
+                <span>Vis totaler</span>
               </button>
             </div>
           </div>
@@ -142,8 +142,8 @@
               <line x1="12" y1="18" x2="12" y2="12" />
               <polyline points="9 15 12 12 15 15" />
             </svg>
-            <p class="drop-title">Drop receipts or PDFs</p>
-            <p class="drop-sub">Images and PDF invoices are saved straight to your tax vault</p>
+            <p class="drop-title">Slipp kvitteringer eller PDF-er</p>
+            <p class="drop-sub">Bilder og PDF-fakturaer lagres direkte i arkivet ditt</p>
           </div>
         </div>
 
@@ -151,15 +151,15 @@
         <div class="composer-wrap">
           <div class="composer-card" id="composerCard">
             <!-- Queued attachments preview -->
-            <div class="pending-attachments is-hidden" id="pendingAttachments" aria-label="Attached files"></div>
+            <div class="pending-attachments is-hidden" id="pendingAttachments" aria-label="Vedlagte filer"></div>
 
             <div class="composer-input-row">
-              <label for="chatInput" class="sr-only">Send a receipt or ask anything</label>
+              <label for="chatInput" class="sr-only">Send en kvittering eller spør om hva som helst</label>
               <textarea
                 id="chatInput"
                 class="composer-textarea"
                 rows="1"
-                placeholder="Send a receipt or ask anything..."
+                placeholder="Send en kvittering eller spør om noe..."
                 autocomplete="off"
               ></textarea>
             </div>
@@ -171,10 +171,10 @@
                     type="button"
                     class="composer-circle-btn"
                     id="attachBtn"
-                    aria-label="Add receipt or document"
+                    aria-label="Legg til kvittering eller dokument"
                     aria-haspopup="menu"
                     aria-expanded="false"
-                    title="Attach or add entry"
+                    title="Legg ved eller registrer manuelt"
                   >
                     <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <line x1="12" y1="5" x2="12" y2="19" />
@@ -187,21 +187,21 @@
                         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                         <polyline points="14 2 14 8 20 8" />
                       </svg>
-                      <span>Upload receipt / PDF</span>
+                      <span>Last opp kvittering / PDF</span>
                     </button>
                     <button type="button" class="menu-item" role="menuitem" id="menuTakePhoto">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
                         <circle cx="12" cy="13" r="4" />
                       </svg>
-                      <span>Scan with camera</span>
+                      <span>Skann med kamera</span>
                     </button>
                     <button type="button" class="menu-item" role="menuitem" id="menuManualEntry">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
                         <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
                       </svg>
-                      <span>Manual entry</span>
+                      <span>Manuell registrering</span>
                     </button>
                   </div>
                 </div>
@@ -211,7 +211,7 @@
                     type="button"
                     class="composer-pill-btn"
                     id="yearPillBtn"
-                    aria-label="Select tax year"
+                    aria-label="Velg skatteår"
                     aria-haspopup="menu"
                     aria-expanded="false"
                   >
@@ -221,9 +221,9 @@
                     </svg>
                   </button>
                   <div class="floating-menu is-hidden" id="yearMenu" role="menu">
-                    <button type="button" class="menu-item" role="menuitem" data-year="2026"><span>2026 tax year</span></button>
-                    <button type="button" class="menu-item" role="menuitem" data-year="2025"><span>2025 tax year</span></button>
-                    <button type="button" class="menu-item" role="menuitem" data-year="2024"><span>2024 tax year</span></button>
+                    <button type="button" class="menu-item" role="menuitem" data-year="2026"><span>Skatteår 2026</span></button>
+                    <button type="button" class="menu-item" role="menuitem" data-year="2025"><span>Skatteår 2025</span></button>
+                    <button type="button" class="menu-item" role="menuitem" data-year="2024"><span>Skatteår 2024</span></button>
                   </div>
                 </div>
               </div>
@@ -233,8 +233,8 @@
                   type="button"
                   class="composer-icon-btn"
                   id="scanBtn"
-                  aria-label="Quick scan receipt"
-                  title="Quick scan / camera"
+                  aria-label="Hurtigskann kvittering"
+                  title="Hurtigskann / kamera"
                 >
                   <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M3 7V5a2 2 0 0 1 2-2h2" />
@@ -248,8 +248,8 @@
                   type="button"
                   class="composer-icon-btn"
                   id="micBtn"
-                  aria-label="Dictate receipt note"
-                  title="Voice note"
+                  aria-label="Dikter kvittering"
+                  title="Talememo"
                 >
                   <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
@@ -261,17 +261,15 @@
                   type="button"
                   class="primary-action-btn"
                   id="primaryActionBtn"
-                  aria-label="Add receipt or send message"
-                  title="Add receipt / Send"
+                  aria-label="Legg til kvittering eller send melding"
+                  title="Legg til / Send"
                 >
-                  <!-- Waveform icon (default idle state, echoing screenshot) -->
                   <svg class="icon-sm icon-wave" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true">
                     <line x1="5" y1="10" x2="5" y2="14" />
                     <line x1="9.5" y1="6" x2="9.5" y2="18" />
                     <line x1="14.5" y1="8.5" x2="14.5" y2="15.5" />
                     <line x1="19" y1="10.5" x2="19" y2="13.5" />
                   </svg>
-                  <!-- Send arrow icon (shown when input has content) -->
                   <svg class="icon-sm icon-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <line x1="12" y1="19" x2="12" y2="5" />
                     <polyline points="5 12 12 5 19 12" />
@@ -297,8 +295,8 @@
         <div class="overview-inner">
           <div class="overview-header">
             <div>
-              <h2 class="overview-title">Tax Overview</h2>
-              <p class="overview-subtitle" id="overviewSubtitle">2026 · Totals divided strictly by currency</p>
+              <h2 class="overview-title">Skatteoversikt</h2>
+              <p class="overview-subtitle" id="overviewSubtitle">2026 · Totaler delt per valuta</p>
             </div>
             <div class="overview-actions">
               <button type="button" class="soft-pill-btn" id="overviewAddBtn">
@@ -306,7 +304,7 @@
                   <line x1="12" y1="5" x2="12" y2="19" />
                   <line x1="5" y1="12" x2="19" y2="12" />
                 </svg>
-                <span>Add</span>
+                <span>Legg til</span>
               </button>
               <button type="button" class="soft-pill-btn" id="exportCsvBtn">
                 <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -314,16 +312,16 @@
                   <polyline points="7 10 12 15 17 10" />
                   <line x1="12" y1="15" x2="12" y2="3" />
                 </svg>
-                <span>Export CSV</span>
+                <span>Eksporter CSV</span>
               </button>
             </div>
           </div>
 
           <!-- Filter strip -->
           <div class="filter-strip">
-            <div class="currency-filters" id="currencyFilters" role="group" aria-label="Filter by currency"></div>
+            <div class="currency-filters" id="currencyFilters" role="group" aria-label="Filtrer etter valuta"></div>
             <button type="button" class="toggle-chip" id="deductibleToggle" aria-pressed="false">
-              <span>Deductible only</span>
+              <span>Kun fradragsberettiget</span>
             </button>
           </div>
 
@@ -333,11 +331,11 @@
           <!-- Category Breakdown (clean totals, click any category to open Vault) -->
           <div class="categories-wrapper" id="categoriesWrapper"></div>
 
-          <!-- Tax Filing Guidance (skat.dk & skatteetaten.no) -->
+          <!-- Short copy-ready Tax Report (skat.dk & skatteetaten.no) -->
           <div class="tax-guidance-section" id="taxGuidanceSection"></div>
 
           <p class="currency-footnote">
-            Amounts are never combined across currencies. Each currency is kept separate for accurate tax reporting (e.g. NOK / DKK / EUR).
+            Beløp slås aldri sammen på tvers av valutaer. Hver valuta holdes adskilt for korrekt skatterapportering (f.eks. NOK / DKK / EUR).
           </p>
         </div>
       </section>
@@ -353,8 +351,8 @@
         <div class="days-inner">
           <div class="overview-header">
             <div>
-              <h2 class="overview-title">Country Days</h2>
-              <p class="overview-subtitle" id="daysSubtitle">2026 · Track workdays for Denmark &amp; Norway tax reporting</p>
+              <h2 class="overview-title">Dager per land</h2>
+              <p class="overview-subtitle" id="daysSubtitle">2026 · Registrer arbeidsdager for Danmark og Norge</p>
             </div>
             <div class="overview-actions">
               <button type="button" class="soft-pill-btn" id="logRangeBtn">
@@ -362,7 +360,7 @@
                   <line x1="12" y1="5" x2="12" y2="19" />
                   <line x1="5" y1="12" x2="19" y2="12" />
                 </svg>
-                <span>Log range</span>
+                <span>Legg inn periode</span>
               </button>
               <button type="button" class="soft-pill-btn" id="exportDaysCsvBtn">
                 <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -370,7 +368,7 @@
                   <polyline points="7 10 12 15 17 10" />
                   <line x1="12" y1="15" x2="12" y2="3" />
                 </svg>
-                <span>Export CSV</span>
+                <span>Eksporter CSV</span>
               </button>
             </div>
           </div>
@@ -384,13 +382,13 @@
           <!-- Clean Interactive Month Calendar -->
           <div class="days-calendar-card">
             <div class="cal-head">
-              <button type="button" class="circle-btn cal-nav-btn" id="calPrevBtn" aria-label="Previous month">
+              <button type="button" class="circle-btn cal-nav-btn" id="calPrevBtn" aria-label="Forrige måned">
                 <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="m15 18-6-6 6-6" />
                 </svg>
               </button>
-              <h3 class="cal-month-title" id="calMonthTitle">December 2026</h3>
-              <button type="button" class="circle-btn cal-nav-btn" id="calNextBtn" aria-label="Next month">
+              <h3 class="cal-month-title" id="calMonthTitle">Desember 2026</h3>
+              <button type="button" class="circle-btn cal-nav-btn" id="calNextBtn" aria-label="Neste måned">
                 <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="m9 18 6-6-6-6" />
                 </svg>
@@ -398,15 +396,15 @@
             </div>
 
             <div class="cal-weekdays" aria-hidden="true">
-              <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+              <span>Man</span><span>Tir</span><span>Ons</span><span>Tor</span><span>Fre</span><span>Lør</span><span>Søn</span>
             </div>
             <div class="cal-grid" id="calGrid"></div>
 
             <div class="cal-legend">
-              <span class="cal-legend-item"><span class="cal-dot is-dk"></span>Denmark (DK)</span>
-              <span class="cal-legend-item"><span class="cal-dot is-no"></span>Norway (NO)</span>
-              <span class="cal-legend-item"><span class="cal-dot is-other"></span>Other</span>
-              <span class="cal-legend-hint">Tap any day to cycle country</span>
+              <span class="cal-legend-item"><span class="cal-dot is-dk"></span>Danmark (DK)</span>
+              <span class="cal-legend-item"><span class="cal-dot is-no"></span>Norge (NO)</span>
+              <span class="cal-legend-item"><span class="cal-dot is-other"></span>Annet</span>
+              <span class="cal-legend-hint">Trykk på en dag for å bytte land</span>
             </div>
           </div>
         </div>
@@ -418,10 +416,10 @@
     <aside class="drawer" id="vaultDrawer" role="dialog" aria-modal="true" aria-labelledby="vaultTitle" aria-hidden="true">
       <div class="drawer-header">
         <div>
-          <h2 class="drawer-title" id="vaultTitle">Documents Vault</h2>
-          <p class="drawer-sub" id="vaultCountLabel">0 documents</p>
+          <h2 class="drawer-title" id="vaultTitle">Kvitteringsarkiv</h2>
+          <p class="drawer-sub" id="vaultCountLabel">0 dokumenter</p>
         </div>
-        <button type="button" class="icon-close-btn" id="closeVaultBtn" aria-label="Close documents vault">
+        <button type="button" class="icon-close-btn" id="closeVaultBtn" aria-label="Lukk arkiv">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
             <line x1="18" y1="6" x2="6" y2="18" />
             <line x1="6" y1="6" x2="18" y2="18" />
@@ -433,7 +431,7 @@
           <circle cx="11" cy="11" r="8" />
           <line x1="21" y1="21" x2="16.65" y2="16.65" />
         </svg>
-        <input type="search" id="vaultSearchInput" class="drawer-search" placeholder="Search merchant, category, currency..." />
+        <input type="search" id="vaultSearchInput" class="drawer-search" placeholder="Søk butikk, kategori, valuta..." />
       </div>
       <div class="drawer-body" id="vaultList"></div>
     </aside>
@@ -442,8 +440,8 @@
     <div class="modal-backdrop is-popover-light is-hidden" id="receiptModalBackdrop" aria-hidden="true">
       <div class="modal-card popover-card" role="dialog" aria-modal="true" aria-labelledby="receiptModalTitle">
         <div class="modal-header">
-          <h2 class="modal-title" id="receiptModalTitle">Add Receipt</h2>
-          <button type="button" class="icon-close-btn" id="closeReceiptModal" aria-label="Close modal">
+          <h2 class="modal-title" id="receiptModalTitle">Legg til kvittering</h2>
+          <button type="button" class="icon-close-btn" id="closeReceiptModal" aria-label="Lukk">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
               <line x1="18" y1="6" x2="6" y2="18" />
               <line x1="6" y1="6" x2="18" y2="18" />
@@ -458,18 +456,18 @@
 
           <div class="form-row">
             <div class="form-field form-field-grow">
-              <label for="entryMerchant">Merchant / Description</label>
-              <input type="text" id="entryMerchant" placeholder="e.g. Elkjøp, DSB, Figma" required />
+              <label for="entryMerchant">Butikk / Beskrivelse</label>
+              <input type="text" id="entryMerchant" placeholder="f.eks. Elkjøp, DSB, Figma" required />
             </div>
           </div>
 
           <div class="form-row form-row-2">
             <div class="form-field">
-              <label for="entryAmount">Amount</label>
+              <label for="entryAmount">Beløp</label>
               <input type="number" id="entryAmount" step="0.01" min="0.01" placeholder="0.00" required inputmode="decimal" />
             </div>
             <div class="form-field">
-              <label for="entryCurrency">Currency</label>
+              <label for="entryCurrency">Valuta</label>
               <select id="entryCurrency" required>
                 <option value="NOK">NOK (kr)</option>
                 <option value="DKK">DKK (kr)</option>
@@ -483,18 +481,18 @@
 
           <div class="form-row form-row-2">
             <div class="form-field">
-              <label for="entryCategory">Category</label>
+              <label for="entryCategory">Kategori</label>
               <select id="entryCategory" required></select>
             </div>
             <div class="form-field">
-              <label for="entryDate">Date</label>
+              <label for="entryDate">Dato</label>
               <input type="date" id="entryDate" required />
             </div>
           </div>
 
           <div class="form-row form-row-2">
             <div class="form-field">
-              <label for="entryTaxYear">Tax Year</label>
+              <label for="entryTaxYear">Skatteår</label>
               <select id="entryTaxYear" required>
                 <option value="2026">2026</option>
                 <option value="2025">2025</option>
@@ -502,18 +500,18 @@
               </select>
             </div>
             <div class="form-field">
-              <label for="entryStatus">Tax Status</label>
+              <label for="entryStatus">Skattestatus</label>
               <select id="entryStatus">
-                <option value="deductible">Deductible</option>
-                <option value="review">Needs review</option>
-                <option value="personal">Non-deductible</option>
+                <option value="deductible">Fradragsberettiget</option>
+                <option value="review">Til vurdering</option>
+                <option value="personal">Ikke fradragsberettiget</option>
               </select>
             </div>
           </div>
 
           <div class="form-field">
-            <label for="entryNote">Note (optional)</label>
-            <textarea id="entryNote" rows="2" placeholder="Business purpose, invoice reference..."></textarea>
+            <label for="entryNote">Notat (valgfritt)</label>
+            <textarea id="entryNote" rows="2" placeholder="Formål, fakturanummer..."></textarea>
           </div>
 
           <div class="form-field">
@@ -523,16 +521,16 @@
                 <polyline points="17 8 12 3 7 8" />
                 <line x1="12" y1="3" x2="12" y2="15" />
               </svg>
-              <span id="modalFileLabel">Attach image or PDF receipt</span>
+              <span id="modalFileLabel">Legg ved bilde eller PDF</span>
             </label>
             <input type="file" id="modalFileInput" class="sr-only" accept="image/*,.pdf" />
           </div>
 
           <div class="modal-footer">
-            <button type="button" class="btn-danger-ghost is-hidden" id="deleteEntryBtn">Delete</button>
+            <button type="button" class="btn-danger-ghost is-hidden" id="deleteEntryBtn">Slett</button>
             <div class="modal-footer-right">
-              <button type="button" class="btn-secondary" id="cancelReceiptModal">Cancel</button>
-              <button type="submit" class="btn-primary">Save receipt</button>
+              <button type="button" class="btn-secondary" id="cancelReceiptModal">Avbryt</button>
+              <button type="submit" class="btn-primary">Lagre kvittering</button>
             </div>
           </div>
         </form>
@@ -543,8 +541,8 @@
     <div class="modal-backdrop is-popover-mode is-popover-topleft is-hidden" id="profileModalBackdrop" aria-hidden="true">
       <div class="modal-card modal-card-sm popover-card" role="dialog" aria-modal="false" aria-labelledby="profileModalTitle">
         <div class="modal-header">
-          <h2 class="modal-title" id="profileModalTitle">Settings</h2>
-          <button type="button" class="icon-close-btn" id="closeProfileModal" aria-label="Close settings">
+          <h2 class="modal-title" id="profileModalTitle">Innstillinger</h2>
+          <button type="button" class="icon-close-btn" id="closeProfileModal" aria-label="Lukk innstillinger">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
               <line x1="18" y1="6" x2="6" y2="18" />
               <line x1="6" y1="6" x2="18" y2="18" />
@@ -553,11 +551,11 @@
         </div>
         <div class="settings-body">
           <div class="form-field">
-            <label for="profileNameInput">Your Name</label>
+            <label for="profileNameInput">Navn</label>
             <input type="text" id="profileNameInput" placeholder="Alex" maxlength="40" />
           </div>
           <div class="form-field">
-            <label for="defaultCurrencySelect">Default Currency (when omitted)</label>
+            <label for="defaultCurrencySelect">Standardvaluta (når ikke oppgitt)</label>
             <select id="defaultCurrencySelect">
               <option value="NOK">NOK</option>
               <option value="DKK">DKK</option>
@@ -575,8 +573,8 @@
                 </svg>
               </span>
               <span class="personalize-entry-copy">
-                <strong>Personalize</strong>
-                <span id="personalizeStatusSub">Set your tax rule &amp; filing plan</span>
+                <strong>Tilpass</strong>
+                <span id="personalizeStatusSub">Sett din skatteregel og fordeling</span>
               </span>
             </span>
             <svg class="ui-icon ui-icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -593,20 +591,20 @@
                 </svg>
                 <span>Gemini AI</span>
               </span>
-              <span class="gemini-status-pill" id="geminiStatusPill">Not set</span>
+              <span class="gemini-status-pill" id="geminiStatusPill">Ikke satt</span>
             </div>
             <div class="form-field">
-              <label for="geminiApiKeyInput">API Key</label>
+              <label for="geminiApiKeyInput">API-nøkkel</label>
               <div class="gemini-key-row">
                 <input type="password" id="geminiApiKeyInput" placeholder="AIza..." autocomplete="off" />
-                <button type="button" class="btn-xs-ghost" id="clearGeminiKeyBtn">Clear</button>
+                <button type="button" class="btn-xs-ghost" id="clearGeminiKeyBtn">Tøm</button>
               </div>
             </div>
             <div class="form-field">
-              <label for="geminiModelSelect">Model</label>
+              <label for="geminiModelSelect">Modell</label>
               <select id="geminiModelSelect">
-                <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (Recommended)</option>
-                <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Fastest)</option>
+                <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (Anbefalt)</option>
+                <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Raskest)</option>
               </select>
             </div>
           </div>
@@ -618,20 +616,20 @@
                 <polyline points="7 10 12 15 17 10" />
                 <line x1="12" y1="15" x2="12" y2="3" />
               </svg>
-              <span>Download backup (JSON)</span>
+              <span>Last ned sikkerhetskopi (JSON)</span>
             </button>
             <button type="button" class="menu-item" id="clearChatBtn">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z" />
               </svg>
-              <span>Clear chat history</span>
+              <span>Tøm chatlogg</span>
             </button>
             <button type="button" class="menu-item" id="resetSampleBtn">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="1 4 1 10 7 10" />
                 <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
               </svg>
-              <span>Reset sample tax receipts</span>
+              <span>Tilbakestill eksempelkvitteringer</span>
             </button>
             <button type="button" class="menu-item menu-item-danger" id="clearAllDataBtn">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -640,10 +638,10 @@
                 <path d="M10 11v6" />
                 <path d="M14 11v6" />
               </svg>
-              <span>Delete all receipts</span>
+              <span>Slett alle kvitteringer</span>
             </button>
           </div>
-          <p class="settings-hint">Data and your API key are stored locally in your browser. Files are only sent directly to Gemini when a key is set.</p>
+          <p class="settings-hint">Data og API-nøkkel lagres lokalt i nettleseren din. Filer sendes kun direkte til Gemini når nøkkel er lagt inn.</p>
         </div>
       </div>
     </div>
@@ -651,13 +649,13 @@
     <!-- Image Lightbox -->
     <div class="modal-backdrop is-hidden" id="lightboxBackdrop" aria-hidden="true">
       <div class="lightbox-wrap">
-        <button type="button" class="circle-btn lightbox-close" id="closeLightboxBtn" aria-label="Close preview">
+        <button type="button" class="circle-btn lightbox-close" id="closeLightboxBtn" aria-label="Lukk forhåndsvisning">
           <svg class="icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
             <line x1="18" y1="6" x2="6" y2="18" />
             <line x1="6" y1="6" x2="18" y2="18" />
           </svg>
         </button>
-        <img id="lightboxImg" src="" alt="Receipt preview" />
+        <img id="lightboxImg" src="" alt="Kvittering" />
         <p class="lightbox-caption" id="lightboxCaption"></p>
       </div>
     </div>
@@ -667,7 +665,7 @@
       <div class="modal-card modal-card-viewer" role="dialog" aria-modal="true" aria-labelledby="viewerTitle">
         <div class="modal-header">
           <div class="viewer-head-copy">
-            <h2 class="modal-title" id="viewerTitle">Receipt</h2>
+            <h2 class="modal-title" id="viewerTitle">Kvittering</h2>
             <p class="viewer-sub" id="viewerSubtitle"></p>
           </div>
           <div class="viewer-head-actions">
@@ -675,15 +673,15 @@
               <svg class="ui-icon ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
               </svg>
-              <span>Open</span>
+              <span>Åpne</span>
             </button>
             <button type="button" class="soft-pill-btn viewer-pill-btn is-hidden" id="viewerDownloadBtn">
               <svg class="ui-icon ui-icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>
               </svg>
-              <span>Download</span>
+              <span>Last ned</span>
             </button>
-            <button type="button" class="icon-close-btn" id="closeViewerBtn" aria-label="Close receipt viewer">
+            <button type="button" class="icon-close-btn" id="closeViewerBtn" aria-label="Lukk kvitteringsvisning">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
                 <line x1="18" y1="6" x2="6" y2="18" />
                 <line x1="6" y1="6" x2="18" y2="18" />
@@ -693,10 +691,10 @@
         </div>
         <div class="viewer-body" id="viewerBody"></div>
         <div class="modal-footer">
-          <button type="button" class="btn-danger-ghost" id="viewerDeleteBtn">Delete</button>
+          <button type="button" class="btn-danger-ghost" id="viewerDeleteBtn">Slett</button>
           <div class="modal-footer-right">
-            <button type="button" class="btn-secondary" id="viewerEditBtn">Edit details</button>
-            <button type="button" class="btn-primary" id="viewerDoneBtn">Done</button>
+            <button type="button" class="btn-secondary" id="viewerEditBtn">Rediger detaljer</button>
+            <button type="button" class="btn-primary" id="viewerDoneBtn">Ferdig</button>
           </div>
         </div>
       </div>
@@ -707,10 +705,10 @@
       <div class="modal-card modal-card-chat" role="dialog" aria-modal="true" aria-labelledby="personalizeModalTitle">
         <div class="modal-header">
           <div class="viewer-head-copy">
-            <h2 class="modal-title" id="personalizeModalTitle">Personalize Tax Rule</h2>
-            <p class="viewer-sub" id="personalizeModalSub">Describe where you live, work, and split your time for skat.dk &amp; skatteetaten.no</p>
+            <h2 class="modal-title" id="personalizeModalTitle">Tilpass skatteregel</h2>
+            <p class="viewer-sub" id="personalizeModalSub">Fortell hvor du bor, jobber og fordeler tiden for skat.dk &amp; skatteetaten.no</p>
           </div>
-          <button type="button" class="icon-close-btn" id="closePersonalizeModal" aria-label="Close personalize chat">
+          <button type="button" class="icon-close-btn" id="closePersonalizeModal" aria-label="Lukk tilpassing">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
               <line x1="18" y1="6" x2="6" y2="18" />
               <line x1="6" y1="6" x2="18" y2="18" />
@@ -725,9 +723,9 @@
             id="personalizeInput"
             class="personalize-textarea"
             rows="2"
-            placeholder="Describe your tax situation and goal..."
+            placeholder="Beskriv din skattesituasjon og mål..."
           ></textarea>
-          <button type="button" class="primary-action-btn has-content" id="personalizeSendBtn" aria-label="Save tax rule and generate plan">
+          <button type="button" class="primary-action-btn has-content" id="personalizeSendBtn" aria-label="Lagre skatteregel">
             <svg class="icon-sm icon-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <line x1="12" y1="19" x2="12" y2="5" />
               <polyline points="5 12 12 5 19 12" />
@@ -741,8 +739,8 @@
     <div class="modal-backdrop is-popover-mode is-popover-anchored is-hidden" id="dayRangeModalBackdrop" aria-hidden="true">
       <div class="modal-card modal-card-sm popover-card" role="dialog" aria-modal="false" aria-labelledby="dayRangeTitle">
         <div class="modal-header">
-          <h2 class="modal-title" id="dayRangeTitle">Log Country Days</h2>
-          <button type="button" class="icon-close-btn" id="closeDayRangeModal" aria-label="Close date range popover">
+          <h2 class="modal-title" id="dayRangeTitle">Legg inn dager</h2>
+          <button type="button" class="icon-close-btn" id="closeDayRangeModal" aria-label="Lukk">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
               <line x1="18" y1="6" x2="6" y2="18" />
               <line x1="6" y1="6" x2="18" y2="18" />
@@ -751,28 +749,28 @@
         </div>
         <form id="dayRangeForm" class="modal-form">
           <div class="form-field">
-            <label for="rangeCountry">Country</label>
+            <label for="rangeCountry">Land</label>
             <select id="rangeCountry" required>
-              <option value="DK">Denmark (DK)</option>
-              <option value="NO">Norway (NO)</option>
-              <option value="OTHER">Other country</option>
-              <option value="CLEAR">Clear selected dates</option>
+              <option value="DK">Danmark (DK)</option>
+              <option value="NO">Norge (NO)</option>
+              <option value="OTHER">Annet land</option>
+              <option value="CLEAR">Fjern valgte dager</option>
             </select>
           </div>
           <div class="form-row form-row-2">
             <div class="form-field">
-              <label for="rangeStart">From date</label>
+              <label for="rangeStart">Fra dato</label>
               <input type="date" id="rangeStart" data-range-end="rangeEnd" required />
             </div>
             <div class="form-field">
-              <label for="rangeEnd">To date</label>
+              <label for="rangeEnd">Til dato</label>
               <input type="date" id="rangeEnd" data-range-start="rangeStart" required />
             </div>
           </div>
           <div class="modal-footer">
             <div class="modal-footer-right">
-              <button type="button" class="btn-secondary" id="cancelDayRangeBtn">Cancel</button>
-              <button type="submit" class="btn-primary">Apply days</button>
+              <button type="button" class="btn-secondary" id="cancelDayRangeBtn">Avbryt</button>
+              <button type="submit" class="btn-primary">Lagre dager</button>
             </div>
           </div>
         </form>
@@ -783,11 +781,11 @@
     <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
   </div>
 
-  <script src="js/data.js?v=12"></script>
-  <script src="js/files.js?v=12"></script>
-  <script src="js/parser.js?v=12"></script>
-  <script src="js/gemini.js?v=12"></script>
-  <script src="js/datepicker.js?v=12"></script>
-  <script src="js/app.js?v=12"></script>
+  <script src="js/data.js?v=13"></script>
+  <script src="js/files.js?v=13"></script>
+  <script src="js/parser.js?v=13"></script>
+  <script src="js/gemini.js?v=13"></script>
+  <script src="js/datepicker.js?v=13"></script>
+  <script src="js/app.js?v=13"></script>
 </body>
 </html>

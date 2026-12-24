@@ -12,10 +12,10 @@
   let viewMonth = new Date().getMonth();
 
   function formatDisplay(iso) {
-    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "Select date";
+    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "Velg dato";
     const d = new Date(iso + "T00:00:00");
     if (Number.isNaN(d.getTime())) return iso;
-    return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    return d.toLocaleDateString("nb-NO", { day: "numeric", month: "short", year: "numeric" });
   }
 
   function todayIso() {
@@ -60,7 +60,7 @@
     const selectedIso = activeInput.value || "";
     const today = todayIso();
     const monthDate = new Date(viewYear, viewMonth, 1);
-    const title = monthDate.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+    const title = monthDate.toLocaleDateString("nb-NO", { month: "long", year: "numeric" });
     const firstWeekday = (monthDate.getDay() + 6) % 7; // Mon = 0
     const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
     const prevMonthDays = new Date(viewYear, viewMonth, 0).getDate();
@@ -91,21 +91,21 @@
 
     activePopover.innerHTML = `
       <div class="dp-head">
-        <button type="button" class="dp-nav" data-dp-nav="-1" aria-label="Previous month">
+        <button type="button" class="dp-nav" data-dp-nav="-1" aria-label="Forrige måned">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
         </button>
         <span class="dp-title">${title}</span>
-        <button type="button" class="dp-nav" data-dp-nav="1" aria-label="Next month">
+        <button type="button" class="dp-nav" data-dp-nav="1" aria-label="Neste måned">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
         </button>
       </div>
       <div class="dp-weekdays" aria-hidden="true">
-        <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
+        <span>M</span><span>T</span><span>O</span><span>T</span><span>F</span><span>L</span><span>S</span>
       </div>
       <div class="dp-grid">${cells}</div>
       <div class="dp-foot">
-        <button type="button" class="dp-foot-btn" data-dp-action="clear">Clear</button>
-        <button type="button" class="dp-foot-btn is-accent" data-dp-action="today">Today</button>
+        <button type="button" class="dp-foot-btn" data-dp-action="clear">Tøm</button>
+        <button type="button" class="dp-foot-btn is-accent" data-dp-action="today">I dag</button>
       </div>
     `;
   }

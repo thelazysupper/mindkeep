@@ -17,61 +17,61 @@
   const CATEGORIES = [
     {
       id: "home-office",
-      name: "Home Office",
+      name: "Hjemmekontor",
       icon: "home",
-      keywords: ["internet", "broadband", "fiber", "telenor", "telia", "altibox", "desk", "chair", "ikea", "electricity", "strøm", "office", "kontor", "rent"],
+      keywords: ["internet", "broadband", "fiber", "telenor", "telia", "altibox", "desk", "chair", "ikea", "electricity", "strøm", "office", "kontor", "rent", "hjemmekontor"],
     },
     {
       id: "software",
-      name: "Software & Tools",
+      name: "Programvare & verktøy",
       icon: "laptop",
-      keywords: ["software", "saas", "figma", "notion", "github", "adobe", "microsoft", "openai", "google", "icloud", "domain", "hosting", "vercel", "aws", "hetzner", "app", "subscription", "lisens"],
+      keywords: ["software", "saas", "figma", "notion", "github", "adobe", "microsoft", "openai", "google", "icloud", "domain", "hosting", "vercel", "aws", "hetzner", "app", "subscription", "lisens", "programvare"],
     },
     {
       id: "travel",
-      name: "Work Travel",
+      name: "Jobbreise",
       icon: "plane",
-      keywords: ["flight", "fly", "sas", "norwegian", "hotel", "hotell", "airbnb", "conference", "konferanse", "dsb", "taxi", "uber", "bolt", "airport", "flytoget", "trip", "reise"],
+      keywords: ["flight", "fly", "sas", "norwegian", "hotel", "hotell", "airbnb", "conference", "konferanse", "dsb", "taxi", "uber", "bolt", "airport", "flytoget", "trip", "reise", "jobbreise"],
     },
     {
       id: "commute",
-      name: "Commute & Transit",
+      name: "Pendling & transport",
       icon: "train-front",
-      keywords: ["commute", "pendling", "ruter", "vy", "nsb", "metro", "tram", "bus", "train", "tog", "parking", "parkering", "toll", "bompenger", "easypark", "reb", "rejsekort"],
+      keywords: ["commute", "pendling", "ruter", "vy", "nsb", "metro", "tram", "bus", "train", "tog", "parking", "parkering", "toll", "bompenger", "easypark", "reb", "rejsekort", "billett"],
     },
     {
       id: "equipment",
-      name: "Equipment & Gear",
+      name: "Utstyr",
       icon: "headphones",
-      keywords: ["equipment", "utstyr", "laptop", "macbook", "monitor", "keyboard", "mouse", "headphone", "elkjøp", "power", "komplett", "elgiganten", "proshop", "apple", "phone", "mobil", "hardware"],
+      keywords: ["equipment", "utstyr", "laptop", "macbook", "monitor", "skjerm", "keyboard", "tastatur", "mouse", "headphone", "elkjøp", "power", "komplett", "elgiganten", "proshop", "apple", "phone", "mobil", "hardware"],
     },
     {
       id: "union",
-      name: "Union & Dues",
+      name: "Fagforening",
       icon: "users",
       keywords: ["union", "fagforening", "tekna", "nito", "lo", "akademikerne", "ida", "dues", "kontingent", "membership", "medlemskap"],
     },
     {
       id: "health",
-      name: "Health & Medical",
+      name: "Helse & medisin",
       icon: "stethoscope",
-      keywords: ["health", "medical", "doctor", "lege", "dentist", "tannlege", "pharmacy", "apotek", "vitus", "clinic", "klinikk", "physio", "fysio", "optician", "briller", "specsavers"],
+      keywords: ["health", "medical", "doctor", "lege", "dentist", "tannlege", "pharmacy", "apotek", "vitus", "clinic", "klinikk", "physio", "fysio", "optician", "briller", "specsavers", "helse"],
     },
     {
       id: "charity",
-      name: "Charity & Donations",
+      name: "Veldedighet & gaver",
       icon: "heart",
-      keywords: ["charity", "donation", "gave", "røde kors", "red cross", "unicef", "amnesty", "kirkens", "kreftforeningen", "redd barna", "veldedighet"],
+      keywords: ["charity", "donation", "gave", "røde kors", "red cross", "unicef", "amnesty", "kirkens", "kreftforeningen", "redd barna", "veldedighet", "velgørenhed"],
     },
     {
       id: "education",
-      name: "Books & Education",
+      name: "Bøker & utdanning",
       icon: "book-open",
       keywords: ["book", "bok", "course", "kurs", "udemy", "coursera", "workshop", "seminar", "tuition", "ark", "norli", "saxo", "education", "utdanning"],
     },
     {
       id: "other",
-      name: "Other / Uncategorized",
+      name: "Annet",
       icon: "receipt-text",
       keywords: [],
     },
@@ -128,7 +128,7 @@
     if (!isoDate) return "";
     const d = new Date(isoDate + "T00:00:00");
     if (Number.isNaN(d.getTime())) return isoDate;
-    return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    return d.toLocaleDateString("nb-NO", { day: "numeric", month: "short", year: "numeric" });
   }
 
   function todayIso() {
@@ -292,9 +292,9 @@
   }
 
   const COUNTRY_META = {
-    DK: { code: "DK", name: "Denmark", short: "DK" },
-    NO: { code: "NO", name: "Norway", short: "NO" },
-    OTHER: { code: "OTHER", name: "Other", short: "OT" },
+    DK: { code: "DK", name: "Danmark", short: "DK" },
+    NO: { code: "NO", name: "Norge", short: "NO" },
+    OTHER: { code: "OTHER", name: "Annet", short: "OT" },
   };
 
   function expandDateRange(startIso, endIso) {
