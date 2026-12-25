@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,300..800&display=swap" rel="stylesheet" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%231C7C8C'/%3E%3Cpath d='M10 21V11h3l3 5.5L19 11h3v10h-2.4v-6.2L16.9 20h-1.8l-2.7-5.2V21H10z' fill='%23fff'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/styles.css?v=21" />
+  <link rel="stylesheet" href="css/styles.css?v=22" />
 </head>
 <body>
   <div class="app-shell" id="appShell">
@@ -351,29 +351,16 @@
             </div>
           </div>
 
-          <!-- Filter strip -->
-          <div class="filter-strip">
-            <div class="currency-filters" id="currencyFilters" role="group" aria-label="Filtrer etter valuta"></div>
-            <button type="button" class="toggle-chip" id="deductibleToggle" aria-pressed="false">
-              <span>Kun fradragsberettiget</span>
-            </button>
-          </div>
+          <!-- Row 1: Income / Payslips KPI + To-do KPI -->
+          <div class="overview-kpi-grid" id="overviewTopGrid"></div>
 
-          <!-- Divided Currency Total Cards -->
-          <div class="currency-totals-grid" id="currencyTotalsGrid"></div>
+          <!-- Row 2: DK & NO Summary Cards (expenses total + count + days logged) -->
+          <div class="overview-country-grid" id="overviewCountryGrid"></div>
 
-          <!-- Payslips (Inntekt & Trukket skatt) -->
-          <div class="payslips-section" id="payslipsSection"></div>
           <input type="file" id="payslipFileInput" class="sr-only" accept="image/*,.pdf" multiple />
 
-          <!-- Category Breakdown (clean totals, click any category to open Vault) -->
-          <div class="categories-wrapper" id="categoriesWrapper"></div>
-
-          <!-- Short copy-ready Tax Report (skat.dk & skatteetaten.no) -->
-          <div class="tax-guidance-section" id="taxGuidanceSection"></div>
-
-          <p class="currency-footnote">
-            Beløp slås aldri sammen på tvers av valutaer. Hver valuta holdes adskilt for korrekt skatterapportering (f.eks. NOK / DKK / EUR).
+          <p class="currency-footnote" id="overviewOtherNote">
+            Beløp slås aldri sammen på tvers av valutaer. Trykk på et kort for detaljer.
           </p>
         </div>
       </section>
@@ -470,6 +457,24 @@
         <input type="search" id="vaultSearchInput" class="drawer-search" placeholder="Søk butikk, kategori, valuta..." />
       </div>
       <div class="drawer-body" id="vaultList"></div>
+    </aside>
+
+    <!-- Overview Detail Slide-Over Drawer (Lønnsslipper / To-do / DK & NO utlegg) -->
+    <div class="drawer-backdrop is-hidden" id="overviewDrawerBackdrop" aria-hidden="true"></div>
+    <aside class="drawer" id="overviewDrawer" role="dialog" aria-modal="true" aria-labelledby="overviewDrawerTitle" aria-hidden="true">
+      <div class="drawer-header">
+        <div>
+          <h2 class="drawer-title" id="overviewDrawerTitle">Detaljer</h2>
+          <p class="drawer-sub" id="overviewDrawerSub"></p>
+        </div>
+        <button type="button" class="icon-close-btn" id="closeOverviewDrawerBtn" aria-label="Lukk">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <div class="drawer-body" id="overviewDrawerBody"></div>
     </aside>
 
     <!-- Receipt Create / Edit Popover -->
@@ -819,11 +824,11 @@
     <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
   </div>
 
-  <script src="js/data.js?v=21"></script>
+  <script src="js/data.js?v=22"></script>
   <script src="js/files.js?v=14"></script>
   <script src="js/parser.js?v=21"></script>
   <script src="js/gemini.js?v=21"></script>
   <script src="js/datepicker.js?v=14"></script>
-  <script src="js/app.js?v=21"></script>
+  <script src="js/app.js?v=22"></script>
 </body>
 </html>

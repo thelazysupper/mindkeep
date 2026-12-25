@@ -4053,6 +4053,271 @@ button.dp-cell.is-selected:hover {
   color: var(--accent-text);
 }
 
+/* ==========================================================================
+   Clean KPI Overview Dashboard (2x2) + Slide-Over Drawers
+   ========================================================================== */
+
+.overview-kpi-grid,
+.overview-country-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 600px) {
+  .overview-kpi-grid,
+  .overview-country-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+  }
+}
+
+.ov-kpi-card,
+.ov-country-card {
+  width: 100%;
+  text-align: left;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 22px;
+  box-shadow: var(--shadow-card);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  cursor: pointer;
+  transition: transform var(--t-fast), box-shadow var(--t-fast), border-color var(--t-fast);
+}
+
+.ov-kpi-card:hover,
+.ov-country-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card-hover);
+  border-color: var(--border-default);
+}
+
+.ov-kpi-card:active,
+.ov-country-card:active {
+  transform: scale(0.985);
+  box-shadow: var(--shadow-card);
+}
+
+.ov-kpi-card:focus-visible,
+.ov-country-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ov-kpi-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ov-kpi-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.ov-chevron {
+  color: var(--text-muted);
+  transition: transform var(--t-fast), color var(--t-fast);
+}
+
+.ov-kpi-card:hover .ov-chevron,
+.ov-country-card:hover .ov-chevron {
+  color: var(--text-primary);
+  transform: translateX(2px);
+}
+
+.ov-kpi-val {
+  font-size: clamp(1.45rem, 4vw, 1.85rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.ov-kpi-val.is-muted {
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 1.25rem;
+}
+
+.ov-kpi-val.is-done {
+  color: var(--status-deductible-fg);
+}
+
+.ov-kpi-extra {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  margin-top: -6px;
+}
+
+.ov-kpi-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+.ov-todo-preview {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.ov-country-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ov-country-name {
+  font-size: 14.5px;
+  font-weight: 650;
+  color: var(--text-primary);
+}
+
+.ov-country-stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+.ov-country-stats strong {
+  color: var(--text-primary);
+  font-weight: 650;
+}
+
+/* Shared Overview Drawer Content */
+.drawer-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.drawer-metrics {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.drawer-metrics .payslip-metric-val {
+  font-size: 13px;
+}
+
+.drawer-cats {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 18px;
+  padding: 12px 14px;
+}
+
+.drawer-cat-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.drawer-receipts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* To-do Drawer */
+.todo-add-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.todo-add-input {
+  padding-left: 14px;
+  flex: 1;
+}
+
+.todo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.todo-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 8px 8px 10px;
+  border-radius: 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  transition: border-color var(--t-fast), background var(--t-fast);
+}
+
+.todo-item:hover {
+  border-color: var(--border-default);
+}
+
+.todo-check-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  padding: 2px 0;
+}
+
+.todo-checkbox {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  border: 1.5px solid var(--border-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #ffffff;
+  background: var(--bg-surface);
+  transition: background var(--t-fast), border-color var(--t-fast);
+}
+
+.todo-item.is-done .todo-checkbox {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.todo-text {
+  font-size: 13.5px;
+  color: var(--text-primary);
+  line-height: 1.35;
+}
+
+.todo-item.is-done .todo-text {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+
 
 
 

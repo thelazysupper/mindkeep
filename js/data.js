@@ -355,6 +355,16 @@
     },
   ];
 
+  function createDefaultTodos() {
+    return [
+      { id: "todo_payslips", text: "Last opp alle lønnsslipper for året", done: false },
+      { id: "todo_days", text: "Registrer arbeidsdager i Danmark og Norge", done: false },
+      { id: "todo_union", text: "Legg til årsoppgave for fagforening / A-kasse", done: false },
+      { id: "todo_a1", text: "Kontroller A1-skjema for trygdetilhørighet", done: false },
+      { id: "todo_filing", text: "Sjekk Blankett 04.012 (DK) og Skattemeldingen (NO)", done: false },
+    ];
+  }
+
   function defaultState() {
     return {
       profileName: "Alex",
@@ -369,6 +379,7 @@
       countryDays: createSampleCountryDays(),
       receipts: createSampleReceipts(),
       payslips: [],
+      todos: createDefaultTodos(),
       messages: [],
     };
   }
@@ -387,6 +398,7 @@
         countryDays: parsed.countryDays && typeof parsed.countryDays === "object" ? parsed.countryDays : createSampleCountryDays(),
         receipts: Array.isArray(parsed.receipts) ? parsed.receipts : createSampleReceipts(),
         payslips: Array.isArray(parsed.payslips) ? parsed.payslips : [],
+        todos: Array.isArray(parsed.todos) ? parsed.todos : createDefaultTodos(),
         messages: Array.isArray(parsed.messages) ? parsed.messages : [],
       };
     } catch {
@@ -526,6 +538,7 @@
     createSampleCountryDays,
     createId,
     createSampleReceipts,
+    createDefaultTodos,
     defaultState,
     loadState,
     saveState,

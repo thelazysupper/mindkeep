@@ -14,6 +14,7 @@
   let overviewCurrencyFilter = "ALL";
   let overviewDeductibleOnly = false;
   let activeViewerReceiptId = null;
+  let activeOverviewDrawer = null;
   let activeViewerBlobUrl = null;
   let activeViewerDownload = null;
   const nowDt = new Date();
@@ -89,13 +90,16 @@
     overviewSubtitle: $("overviewSubtitle"),
     overviewAddBtn: $("overviewAddBtn"),
     exportCsvBtn: $("exportCsvBtn"),
-    currencyFilters: $("currencyFilters"),
-    deductibleToggle: $("deductibleToggle"),
-    currencyTotalsGrid: $("currencyTotalsGrid"),
-    payslipsSection: $("payslipsSection"),
+    overviewTopGrid: $("overviewTopGrid"),
+    overviewCountryGrid: $("overviewCountryGrid"),
+    overviewOtherNote: $("overviewOtherNote"),
+    overviewDrawerBackdrop: $("overviewDrawerBackdrop"),
+    overviewDrawer: $("overviewDrawer"),
+    overviewDrawerTitle: $("overviewDrawerTitle"),
+    overviewDrawerSub: $("overviewDrawerSub"),
+    closeOverviewDrawerBtn: $("closeOverviewDrawerBtn"),
+    overviewDrawerBody: $("overviewDrawerBody"),
     payslipFileInput: $("payslipFileInput"),
-    categoriesWrapper: $("categoriesWrapper"),
-    taxGuidanceSection: $("taxGuidanceSection"),
 
     vaultBackdrop: $("vaultBackdrop"),
     vaultDrawer: $("vaultDrawer"),
@@ -1425,173 +1429,202 @@
   }
 
   /* ------------------------------------------------------------------------
-     Overview Rendering (Divided Currencies + Totals & Categories)
+     Overview Rendering (Clean 2x2 KPI Dashboard + Slide-Over Drawers)
      ------------------------------------------------------------------------ */
 
-  function renderOverview() {
-    const yearReceipts = state.receipts.filter((r) => r.taxYear === state.activeTaxYear);
-    const scopedReceipts = overviewDeductibleOnly
-      ? yearReceipts.filter((r) => r.status === "deductible")
-      : yearReceipts;
-
-    const allGroups = Data.groupByCurrency(scopedReceipts);
-    const availableCurrencies = allGroups.map((g) => g.currency);
-
-    if (overviewCurrencyFilter !== "ALL" && !availableCurrencies.includes(overviewCurrencyFilter)) {
-      overviewCurrencyFilter = "ALL";
-    }
-
-    els.overviewSubtitle.textContent = `${state.activeTaxYear} · ${scopedReceipts.length} ${
-      scopedReceipts.length === 1 ? "document" : "documents"
-    } · Delt per valuta`;
-    els.deductibleToggle.classList.toggle("is-active", overviewDeductibleOnly);
-    els.deductibleToggle.setAttribute("aria-pressed", String(overviewDeductibleOnly));
-
-    // Currency filter pills
-    const filterButtons = [
-      `<button type="button" class="currency-chip ${overviewCurrencyFilter === "ALL" ? "is-active" : ""}" data-filter-cur="ALL">Alle (delt)</button>`,
-      ...availableCurrencies.map(
-        (cur) =>
-          `<button type="button" class="currency-chip ${overviewCurrencyFilter === cur ? "is-active" : ""}" data-filter-cur="${escapeHtml(cur)}">${escapeHtml(cur)}</button>`
-      ),
-    ];
-    els.currencyFilters.innerHTML = filterButtons.join("");
-
-    if (!allGroups.length) {
-      els.currencyTotalsGrid.innerHTML = "";
-      els.categoriesWrapper.classList.remove("is-multi-col");
-      els.categoriesWrapper.innerHTML = `
-        <div class="overview-empty">
-          <h3>Ingen kvitteringer for ${escapeHtml(state.activeTaxYear)}</h3>
-          <p>${
-            overviewDeductibleOnly
-              ? "Try turning off the deductible filter, or add a receipt in Chat."
-              : "Send a receipt photo, PDF, or expense message in Chat to start collecting documentation."
-          }</p>
-          <button type="button" class="btn-primary" id="emptyGoChatBtn">Legg til første kvittering</button>
-        </div>
-      `;
-      const btn = $("emptyGoChatBtn");
-      if (btn) btn.addEventListener("click", () => switchView("chat"));
-      renderPayslipsSection();
-      renderTaxGuidance();
-      return;
-    }
-
-    // Divided currency total cards
-    els.currencyTotalsGrid.innerHTML = allGroups
-      .map((g) => {
-        const isSelected = overviewCurrencyFilter === g.currency;
-        return `
-          <button
-            type="button"
-            class="currency-total-card ${isSelected ? "is-selected" : ""}"
-            data-select-cur="${escapeHtml(g.currency)}"
-          >
-            <div class="ctc-head">
-              <span class="cur-badge" data-cur="${escapeHtml(g.currency)}">${escapeHtml(g.currency)}</span>
-              <span class="ctc-count">${g.count} ${g.count === 1 ? "receipt" : "receipts"}</span>
-            </div>
-            <div class="ctc-amount">${escapeHtml(Data.formatMoney(g.total, g.currency))}</div>
-            <div class="ctc-foot">
-              <span>Fradragsberettiget</span>
-              <span class="ctc-deductible">${escapeHtml(Data.formatMoney(g.deductibleTotal, g.currency))}</span>
-            </div>
-          </button>
-        `;
-      })
-      .join("");
-
-    // Category breakdowns grouped strictly per currency
-    const visibleGroups =
-      overviewCurrencyFilter === "ALL"
-        ? allGroups
-        : allGroups.filter((g) => g.currency === overviewCurrencyFilter);
-
-    els.categoriesWrapper.classList.toggle("is-multi-col", visibleGroups.length >= 2);
-    els.categoriesWrapper.innerHTML = visibleGroups
-      .map((g) => {
-        const rowsHtml = g.categories
-          .map((cb) => {
-            const pct = g.total > 0 ? Math.max(4, Math.round((cb.total / g.total) * 100)) : 0;
-            return `
-              <button
-                type="button"
-                class="cat-row"
-                data-open-vault-filter="${escapeHtml(`${g.currency} ${cb.category.name}`)}"
-                title="Åpne kvitteringer i arkivet"
-              >
-                <div class="cat-row-top">
-                  <div class="cat-row-left">
-                    <span class="cat-icon-box" aria-hidden="true">${Data.iconSvg(cb.category.icon, "ui-icon-md")}</span>
-                    <span class="cat-name">${escapeHtml(cb.category.name)}</span>
-                    <span class="cat-count">${cb.items.length}</span>
-                  </div>
-                  <div class="cat-row-right">
-                    <span class="cat-total">${escapeHtml(Data.formatMoney(cb.total, g.currency))}</span>
-                    ${Data.iconSvg("chevron-right", "ui-icon-sm cat-chevron")}
-                  </div>
-                </div>
-                <div class="cat-bar-track" aria-hidden="true">
-                  <div class="cat-bar-fill" style="width: ${pct}%"></div>
-                </div>
-              </button>
-            `;
-          })
-          .join("");
-
-        return `
-          <div class="currency-section">
-            <div class="currency-section-head">
-              <div class="csh-left">
-                <span class="cur-badge" data-cur="${escapeHtml(g.currency)}">${escapeHtml(g.currency)}</span>
-                <h3 class="csh-title">Kategorier</h3>
-              </div>
-              <span class="csh-total">${escapeHtml(Data.formatMoney(g.total, g.currency))}</span>
-            </div>
-            <div class="cat-list">${rowsHtml}</div>
-          </div>
-        `;
-      })
-      .join("");
-
-    renderPayslipsSection();
-    renderTaxGuidance();
+  function openOverviewDrawer(kind) {
+    closeAllMenus();
+    activeOverviewDrawer = kind;
+    renderOverviewDrawer();
+    els.overviewDrawerBackdrop.classList.remove("is-hidden");
+    els.overviewDrawer.classList.add("is-open");
+    els.overviewDrawer.setAttribute("aria-hidden", "false");
   }
 
-  function renderPayslipsSection() {
-    if (!els.payslipsSection) return;
+  function closeOverviewDrawer() {
+    activeOverviewDrawer = null;
+    els.overviewDrawer.classList.remove("is-open");
+    els.overviewDrawer.setAttribute("aria-hidden", "true");
+    setTimeout(() => els.overviewDrawerBackdrop.classList.add("is-hidden"), 220);
+  }
+
+  function renderOverviewDrawer() {
+    if (!activeOverviewDrawer || !els.overviewDrawerBody) return;
+    if (activeOverviewDrawer === "payslips") renderPayslipsDrawerContent();
+    else if (activeOverviewDrawer === "todo") renderTodoDrawerContent();
+    else if (activeOverviewDrawer === "dk") renderCountryExpensesDrawerContent("DK");
+    else if (activeOverviewDrawer === "no") renderCountryExpensesDrawerContent("NO");
+  }
+
+  function renderOverview() {
+    if (!els.overviewTopGrid || !els.overviewCountryGrid) return;
+    if (!Array.isArray(state.payslips)) state.payslips = [];
+    if (!Array.isArray(state.todos)) state.todos = Data.createDefaultTodos ? Data.createDefaultTodos() : [];
+
+    const year = state.activeTaxYear;
+    const yearReceipts = state.receipts.filter((r) => r.taxYear === year);
+    const yearPayslips = state.payslips.filter((p) => p.taxYear === year);
+    const psGroups = Data.groupPayslipsByCurrency(yearPayslips);
+    const counts = getCountryCountsForYear(year);
+
+    els.overviewSubtitle.textContent = `${year} · Trykk på et kort for detaljer`;
+
+    // 1. Lønnsslipper / Inntekt KPI Card
+    const primaryPs = psGroups[0] || null;
+    const psValueHtml = primaryPs
+      ? `<div class="ov-kpi-val">${escapeHtml(Data.formatMoney(primaryPs.gross, primaryPs.currency))}</div>` +
+        (psGroups.length > 1
+          ? `<div class="ov-kpi-extra">${psGroups
+              .slice(1)
+              .map((g) => escapeHtml(Data.formatMoney(g.gross, g.currency)))
+              .join(" · ")}</div>`
+          : "")
+      : `<div class="ov-kpi-val is-muted">Ingen ennå</div>`;
+
+    const psFootHtml = primaryPs
+      ? `<span>Skatt ${escapeHtml(Data.formatMoney(primaryPs.taxWithheld, primaryPs.currency))} (${primaryPs.effectiveTaxRate}%)</span><span>${yearPayslips.length} ${yearPayslips.length === 1 ? "fil" : "filer"}</span>`
+      : `<span>Last opp PDF eller bilde</span><span>0 filer</span>`;
+
+    // 2. To-do KPI Card
+    const totalTodos = state.todos.length;
+    const doneTodos = state.todos.filter((t) => t.done).length;
+    const remainingTodos = Math.max(0, totalTodos - doneTodos);
+    const todoPct = totalTodos > 0 ? Math.round((doneTodos / totalTodos) * 100) : 0;
+    const nextTodo = state.todos.find((t) => !t.done);
+
+    const todoValueText =
+      totalTodos === 0
+        ? "Ingen oppgaver"
+        : remainingTodos === 0
+        ? "Alt fullført"
+        : `${remainingTodos} gjenstår`;
+
+    els.overviewTopGrid.innerHTML = `
+      <button type="button" class="ov-kpi-card" data-open-overview-drawer="payslips">
+        <div class="ov-kpi-head">
+          <span class="ov-kpi-label">Lønnsslipper / Inntekt</span>
+          ${Data.iconSvg("chevron-right", "ui-icon-sm ov-chevron")}
+        </div>
+        ${psValueHtml}
+        <div class="ov-kpi-foot">${psFootHtml}</div>
+      </button>
+
+      <button type="button" class="ov-kpi-card" data-open-overview-drawer="todo">
+        <div class="ov-kpi-head">
+          <span class="ov-kpi-label">To-do</span>
+          ${Data.iconSvg("chevron-right", "ui-icon-sm ov-chevron")}
+        </div>
+        <div class="ov-kpi-val ${remainingTodos === 0 && totalTodos > 0 ? "is-done" : ""}">${escapeHtml(todoValueText)}</div>
+        <div class="cat-bar-track" aria-hidden="true">
+          <div class="cat-bar-fill" style="width: ${todoPct}%"></div>
+        </div>
+        <div class="ov-kpi-foot">
+          <span class="ov-todo-preview">${escapeHtml(nextTodo ? nextTodo.text : "Legg til egne oppgaver")}</span>
+          <span>${doneTodos}/${totalTodos}</span>
+        </div>
+      </button>
+    `;
+
+    // 3 & 4. DK and NO Summary Cards (ONLY total expenses + count + days logged)
+    const dkReceipts = yearReceipts.filter((r) => r.currency === "DKK");
+    const noReceipts = yearReceipts.filter((r) => r.currency === "NOK");
+    const dkSum = dkReceipts.reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
+    const noSum = noReceipts.reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
+
+    els.overviewCountryGrid.innerHTML = `
+      <button type="button" class="ov-country-card" data-open-overview-drawer="dk">
+        <div class="ov-kpi-head">
+          <span class="ov-country-brand">
+            <span class="cur-badge" data-cur="DKK">DK</span>
+            <span class="ov-country-name">Danmark</span>
+          </span>
+          ${Data.iconSvg("chevron-right", "ui-icon-sm ov-chevron")}
+        </div>
+        <div class="ov-kpi-val">${escapeHtml(Data.formatMoney(dkSum, "DKK"))}</div>
+        <div class="ov-country-stats">
+          <span><strong>${dkReceipts.length}</strong> ${dkReceipts.length === 1 ? "utlegg" : "utlegg"}</span>
+          <span><strong>${counts.dk}</strong> ${counts.dk === 1 ? "dag" : "dager"} registrert</span>
+        </div>
+      </button>
+
+      <button type="button" class="ov-country-card" data-open-overview-drawer="no">
+        <div class="ov-kpi-head">
+          <span class="ov-country-brand">
+            <span class="cur-badge" data-cur="NOK">NO</span>
+            <span class="ov-country-name">Norge</span>
+          </span>
+          ${Data.iconSvg("chevron-right", "ui-icon-sm ov-chevron")}
+        </div>
+        <div class="ov-kpi-val">${escapeHtml(Data.formatMoney(noSum, "NOK"))}</div>
+        <div class="ov-country-stats">
+          <span><strong>${noReceipts.length}</strong> ${noReceipts.length === 1 ? "utlegg" : "utlegg"}</span>
+          <span><strong>${counts.no}</strong> ${counts.no === 1 ? "dag" : "dager"} registrert</span>
+        </div>
+      </button>
+    `;
+
+    const otherReceipts = yearReceipts.filter((r) => r.currency !== "DKK" && r.currency !== "NOK");
+    if (els.overviewOtherNote) {
+      els.overviewOtherNote.textContent = otherReceipts.length
+        ? `${otherReceipts.length} øvrige utlegg i annen valuta ligger i kvitteringsarkivet oppe til høyre.`
+        : "Beløp slås aldri sammen på tvers av valutaer. Trykk på et kort for detaljer.";
+    }
+
+    if (activeOverviewDrawer) {
+      renderOverviewDrawer();
+    }
+  }
+
+  function renderPayslipsDrawerContent() {
     if (!Array.isArray(state.payslips)) state.payslips = [];
     const yearPayslips = state.payslips.filter((p) => p.taxYear === state.activeTaxYear);
     const groups = Data.groupPayslipsByCurrency(yearPayslips);
 
-    const summaryCardsHtml = groups.length
-      ? `<div class="payslips-summary-grid">${groups
-          .map(
-            (g) => `
-          <div class="payslip-summary-card">
-            <div class="ctc-head">
-              <span class="cur-badge" data-cur="${escapeHtml(g.currency)}">${escapeHtml(g.currency)}</span>
-              <span class="ctc-count">${g.count} ${g.count === 1 ? "lønnsslipp" : "lønnsslipper"}</span>
-            </div>
-            <div class="payslip-metrics">
-              <div class="payslip-metric">
-                <span class="payslip-stat-label">Brutto inntekt</span>
-                <span class="payslip-metric-val">${escapeHtml(Data.formatMoney(g.gross, g.currency))}</span>
-              </div>
-              <div class="payslip-metric">
-                <span class="payslip-stat-label">Skatt trukket</span>
-                <span class="payslip-metric-val is-tax">${escapeHtml(Data.formatMoney(g.taxWithheld, g.currency))} <span class="payslip-pct">(${g.effectiveTaxRate}%)</span></span>
-              </div>
-              <div class="payslip-metric">
-                <span class="payslip-stat-label">Utbetalt</span>
-                <span class="payslip-metric-val">${escapeHtml(Data.formatMoney(g.net, g.currency))}</span>
-              </div>
-            </div>
-          </div>`
-          )
-          .join("")}</div>`
-      : "";
+    els.overviewDrawerTitle.textContent = `Lønnsslipper (${state.activeTaxYear})`;
+    els.overviewDrawerSub.textContent = `${yearPayslips.length} ${yearPayslips.length === 1 ? "lønnsslipp" : "lønnsslipper"} registrert`;
+
+    const allYearCounts = new Map();
+    for (const p of state.payslips) {
+      const y = String(p.taxYear || state.activeTaxYear);
+      allYearCounts.set(y, (allYearCounts.get(y) || 0) + 1);
+    }
+    const availableYears = Array.from(allYearCounts.keys()).sort().reverse();
+    if (!availableYears.includes(state.activeTaxYear)) availableYears.unshift(state.activeTaxYear);
+    const yearPillsHtml =
+      availableYears.length > 1
+        ? `<div class="payslip-year-pills">${availableYears
+            .map(
+              (y) =>
+                `<button type="button" class="currency-chip ${y === state.activeTaxYear ? "is-active" : ""}" data-switch-year="${escapeHtml(y)}">${escapeHtml(y)} (${allYearCounts.get(y) || 0})</button>`
+            )
+            .join("")}</div>`
+        : "";
+
+    const summaryCardsHtml = groups
+      .map(
+        (g) => `
+      <div class="payslip-summary-card">
+        <div class="ctc-head">
+          <span class="cur-badge" data-cur="${escapeHtml(g.currency)}">${escapeHtml(g.currency)}</span>
+          <span class="ctc-count">${g.count} ${g.count === 1 ? "lønnsslipp" : "lønnsslipper"}</span>
+        </div>
+        <div class="payslip-metrics drawer-metrics">
+          <div class="payslip-metric">
+            <span class="payslip-stat-label">Brutto</span>
+            <span class="payslip-metric-val">${escapeHtml(Data.formatMoney(g.gross, g.currency))}</span>
+          </div>
+          <div class="payslip-metric">
+            <span class="payslip-stat-label">Skatt (${g.effectiveTaxRate}%)</span>
+            <span class="payslip-metric-val is-tax">${escapeHtml(Data.formatMoney(g.taxWithheld, g.currency))}</span>
+          </div>
+          <div class="payslip-metric">
+            <span class="payslip-stat-label">Utbetalt</span>
+            <span class="payslip-metric-val">${escapeHtml(Data.formatMoney(g.net, g.currency))}</span>
+          </div>
+        </div>
+      </div>`
+      )
+      .join("");
 
     const rowsHtml = yearPayslips
       .slice()
@@ -1618,48 +1651,136 @@
       })
       .join("");
 
-    const allYearCounts = new Map();
-    for (const p of state.payslips) {
-      const y = String(p.taxYear || state.activeTaxYear);
-      allYearCounts.set(y, (allYearCounts.get(y) || 0) + 1);
-    }
-    const availableYears = Array.from(allYearCounts.keys()).sort().reverse();
-    if (!availableYears.includes(state.activeTaxYear)) availableYears.unshift(state.activeTaxYear);
-    const yearPillsHtml =
-      availableYears.length > 1
-        ? `<div class="payslip-year-pills">${availableYears
-            .map(
-              (y) =>
-                `<button type="button" class="currency-chip ${y === state.activeTaxYear ? "is-active" : ""}" data-switch-year="${escapeHtml(y)}">${escapeHtml(y)} (${allYearCounts.get(y) || 0})</button>`
-            )
-            .join("")}</div>`
-        : `<span class="ctc-count">${yearPayslips.length} ${yearPayslips.length === 1 ? "lønnsslipp" : "lønnsslipper"}</span>`;
+    els.overviewDrawerBody.innerHTML = `
+      <div class="drawer-section">
+        <button type="button" class="payslip-empty-drop" data-upload-payslips="1">
+          ${Data.iconSvg("file-text", "ui-icon-md")}
+          <span>Last opp lønnsslipper (PDF eller bilde)</span>
+        </button>
+        ${yearPillsHtml}
+        ${summaryCardsHtml}
+        ${rowsHtml ? `<div class="payslip-list">${rowsHtml}</div>` : `<p class="report-empty">Ingen lønnsslipper registrert for ${escapeHtml(state.activeTaxYear)}.</p>`}
+      </div>
+    `;
+  }
 
-    els.payslipsSection.innerHTML = `
-      <div class="report-header-row">
-        <div class="report-header-left">
-          <h3 class="report-section-title">Lønnsslipper (${escapeHtml(state.activeTaxYear)})</h3>
-          ${yearPillsHtml}
-        </div>
-        <div class="report-header-actions">
-          <button type="button" class="circle-btn circle-btn-sm" data-upload-payslips="1" aria-label="Last opp lønnsslipper" title="Last opp lønnsslipper">
-            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-              <polyline points="17 8 12 3 7 8" />
-              <line x1="12" y1="3" x2="12" y2="15" />
+  function renderTodoDrawerContent() {
+    if (!Array.isArray(state.todos)) state.todos = Data.createDefaultTodos ? Data.createDefaultTodos() : [];
+    const done = state.todos.filter((t) => t.done).length;
+    els.overviewDrawerTitle.textContent = "To-do";
+    els.overviewDrawerSub.textContent = `${done} av ${state.todos.length} fullført`;
+
+    const itemsHtml = state.todos
+      .map(
+        (t) => `
+      <div class="todo-item ${t.done ? "is-done" : ""}">
+        <button type="button" class="todo-check-btn" data-toggle-todo="${escapeHtml(t.id)}" aria-label="${t.done ? "Marker som ufullført" : "Marker som fullført"}" aria-pressed="${String(Boolean(t.done))}">
+          <span class="todo-checkbox">${t.done ? Data.iconSvg("check", "ui-icon-xs") : ""}</span>
+          <span class="todo-text">${escapeHtml(t.text)}</span>
+        </button>
+        <button type="button" class="icon-action-btn is-danger" data-delete-todo="${escapeHtml(t.id)}" aria-label="Fjern oppgave" title="Fjern">
+          ${Data.iconSvg("trash-2", "ui-icon-sm")}
+        </button>
+      </div>`
+      )
+      .join("");
+
+    els.overviewDrawerBody.innerHTML = `
+      <div class="drawer-section">
+        <form id="todoAddForm" class="todo-add-form">
+          <input type="text" id="todoAddInput" class="drawer-search todo-add-input" placeholder="Legg til oppgave..." maxlength="120" />
+          <button type="submit" class="circle-btn circle-btn-sm" aria-label="Legg til oppgave" title="Legg til">
+            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
             </svg>
           </button>
-        </div>
+        </form>
+        ${itemsHtml ? `<div class="todo-list">${itemsHtml}</div>` : `<p class="report-empty">Ingen oppgaver ennå.</p>`}
       </div>
-      ${summaryCardsHtml}
-      ${
-        rowsHtml
-          ? `<div class="payslip-list">${rowsHtml}</div>`
-          : `<button type="button" class="payslip-empty-drop" data-upload-payslips="1">
-              ${Data.iconSvg("file-text", "ui-icon-md")}
-              <span>Last opp alle lønnsslipper (PDF eller bilde) så beregner Mindkeep inntekt og skatt automatisk</span>
-            </button>`
-      }
+    `;
+  }
+
+  function renderCountryExpensesDrawerContent(countryCode) {
+    const isDk = countryCode === "DK";
+    const cur = isDk ? "DKK" : "NOK";
+    const countryName = isDk ? "Danmark" : "Norge";
+    const year = state.activeTaxYear;
+    const receipts = state.receipts
+      .filter((r) => r.taxYear === year && r.currency === cur)
+      .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    const counts = getCountryCountsForYear(year);
+    const daysCount = isDk ? counts.dk : counts.no;
+    const groups = Data.groupByCurrency(receipts);
+    const total = groups[0]?.total || 0;
+    const deductible = groups[0]?.deductibleTotal || 0;
+
+    els.overviewDrawerTitle.textContent = `${countryName} (${countryCode})`;
+    els.overviewDrawerSub.textContent = `${year} · ${receipts.length} utlegg · ${daysCount} ${daysCount === 1 ? "dag" : "dager"} registrert`;
+
+    const catBarsHtml = (groups[0]?.categories || [])
+      .map((cb) => {
+        const pct = total > 0 ? Math.max(4, Math.round((cb.total / total) * 100)) : 0;
+        return `
+          <div class="drawer-cat-row">
+            <div class="cat-row-top">
+              <div class="cat-row-left">
+                <span class="cat-icon-box" aria-hidden="true">${Data.iconSvg(cb.category.icon, "ui-icon-sm")}</span>
+                <span class="cat-name">${escapeHtml(cb.category.name)}</span>
+                <span class="cat-count">${cb.items.length}</span>
+              </div>
+              <span class="cat-total">${escapeHtml(Data.formatMoney(cb.total, cur))}</span>
+            </div>
+            <div class="cat-bar-track" aria-hidden="true">
+              <div class="cat-bar-fill" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    const listHtml = receipts
+      .map((r) => {
+        const cat = Data.getCategory(r.category);
+        const hasImg = r.attachment && r.attachment.dataUrl;
+        return `
+          <button type="button" class="vault-item" data-view-receipt="${escapeHtml(r.id)}">
+            ${
+              hasImg
+                ? `<img class="vault-item-thumb" src="${r.attachment.dataUrl}" alt="${escapeHtml(r.merchant)}" />`
+                : `<span class="vault-item-icon" aria-hidden="true">${Data.iconSvg(cat.icon, "ui-icon-md")}</span>`
+            }
+            <div class="vault-item-info">
+              <div class="vault-item-title">${escapeHtml(r.merchant)}</div>
+              <div class="vault-item-sub">${escapeHtml(Data.formatDateShort(r.date))} · ${escapeHtml(cat.name)}</div>
+            </div>
+            <span class="vault-item-amount">${escapeHtml(Data.formatMoney(r.amount, cur))}</span>
+          </button>
+        `;
+      })
+      .join("");
+
+    els.overviewDrawerBody.innerHTML = `
+      <div class="drawer-section">
+        <div class="payslip-summary-card">
+          <div class="payslip-metrics drawer-metrics">
+            <div class="payslip-metric">
+              <span class="payslip-stat-label">Totalt</span>
+              <span class="payslip-metric-val">${escapeHtml(Data.formatMoney(total, cur))}</span>
+            </div>
+            <div class="payslip-metric">
+              <span class="payslip-stat-label">Fradrag</span>
+              <span class="payslip-metric-val is-tax">${escapeHtml(Data.formatMoney(deductible, cur))}</span>
+            </div>
+            <div class="payslip-metric">
+              <span class="payslip-stat-label">Dager</span>
+              <span class="payslip-metric-val">${daysCount}</span>
+            </div>
+          </div>
+        </div>
+        ${catBarsHtml ? `<div class="drawer-cats">${catBarsHtml}</div>` : ""}
+        ${listHtml ? `<div class="drawer-receipts-list">${listHtml}</div>` : `<p class="report-empty">Ingen ${cur}-utlegg registrert for ${escapeHtml(year)}.</p>`}
+      </div>
     `;
   }
 
@@ -2464,28 +2585,24 @@
     // Overview interactions
     els.overviewAddBtn.addEventListener("click", () => openReceiptModal());
     els.exportCsvBtn.addEventListener("click", exportCsv);
-    els.deductibleToggle.addEventListener("click", () => {
-      overviewDeductibleOnly = !overviewDeductibleOnly;
-      renderOverview();
-    });
-    els.currencyFilters.addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-filter-cur]");
-      if (!btn) return;
-      overviewCurrencyFilter = btn.dataset.filterCur;
-      renderOverview();
-    });
-    els.currencyTotalsGrid.addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-select-cur]");
-      if (!btn) return;
-      const cur = btn.dataset.selectCur;
-      overviewCurrencyFilter = overviewCurrencyFilter === cur ? "ALL" : cur;
-      renderOverview();
-    });
-    els.categoriesWrapper.addEventListener("click", (e) => {
-      const vaultFilterBtn = e.target.closest("[data-open-vault-filter]");
-      if (vaultFilterBtn) {
-        els.vaultSearchInput.value = vaultFilterBtn.dataset.openVaultFilter || "";
-        openVault();
+    if (els.closeOverviewDrawerBtn) {
+      els.closeOverviewDrawerBtn.addEventListener("click", closeOverviewDrawer);
+    }
+    if (els.overviewDrawerBackdrop) {
+      els.overviewDrawerBackdrop.addEventListener("click", closeOverviewDrawer);
+    }
+    document.addEventListener("submit", (e) => {
+      if (e.target && e.target.id === "todoAddForm") {
+        e.preventDefault();
+        const input = $("todoAddInput");
+        const text = (input?.value || "").trim();
+        if (!text) return;
+        if (!Array.isArray(state.todos)) state.todos = [];
+        state.todos.unshift({ id: Data.createId("todo"), text, done: false });
+        persist();
+        renderOverview();
+        const nextInput = $("todoAddInput");
+        if (nextInput) nextInput.focus();
       }
     });
 
@@ -2494,6 +2611,33 @@
       // Close floating menus on outside click
       if (!e.target.closest(".popover-anchor")) {
         closeAllMenus();
+      }
+
+      const openOvDrawerBtn = e.target.closest("[data-open-overview-drawer]");
+      if (openOvDrawerBtn) {
+        openOverviewDrawer(openOvDrawerBtn.dataset.openOverviewDrawer);
+        return;
+      }
+
+      const toggleTodoBtn = e.target.closest("[data-toggle-todo]");
+      if (toggleTodoBtn) {
+        const todo = (state.todos || []).find((t) => t.id === toggleTodoBtn.dataset.toggleTodo);
+        if (todo) {
+          todo.done = !todo.done;
+          persist();
+          renderOverview();
+        }
+        return;
+      }
+
+      const deleteTodoBtn = e.target.closest("[data-delete-todo]");
+      if (deleteTodoBtn) {
+        const id = deleteTodoBtn.dataset.deleteTodo;
+        state.todos = (state.todos || []).filter((t) => t.id !== id);
+        persist();
+        renderOverview();
+        showToast("Oppgave fjernet");
+        return;
       }
 
       const personalizeBtn = e.target.closest("[data-open-personalize]");
@@ -2911,6 +3055,7 @@
         closeReceiptModal();
         closeProfileModal();
         if (els.vaultDrawer.classList.contains("is-open")) closeVault();
+        if (els.overviewDrawer && els.overviewDrawer.classList.contains("is-open")) closeOverviewDrawer();
       }
     });
   }
