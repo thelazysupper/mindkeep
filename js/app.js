@@ -76,6 +76,10 @@
     yearPillBtn: $("yearPillBtn"),
     yearPillLabel: $("yearPillLabel"),
     yearMenu: $("yearMenu"),
+    rolePillBtn: $("rolePillBtn"),
+    rolePillDot: $("rolePillDot"),
+    rolePillLabel: $("rolePillLabel"),
+    roleMenu: $("roleMenu"),
     scanBtn: $("scanBtn"),
     micBtn: $("micBtn"),
     primaryActionBtn: $("primaryActionBtn"),
@@ -237,6 +241,21 @@
     // Highlight active year inside menu
     els.yearMenu.querySelectorAll("[data-year]").forEach((btn) => {
       btn.classList.toggle("is-selected", btn.dataset.year === state.activeTaxYear);
+    });
+
+    updateRoleUi();
+  }
+
+  function updateRoleUi() {
+    if (!els.rolePillBtn || !els.roleMenu) return;
+    const roleId = state.activeChatRole || "general";
+    const role = Data.getChatRole ? Data.getChatRole(roleId) : { id: roleId, shortLabel: "Generell", placeholder: "Send en kvittering eller spør om noe..." };
+    els.rolePillBtn.dataset.role = role.id;
+    if (els.rolePillDot) els.rolePillDot.dataset.role = role.id;
+    if (els.rolePillLabel) els.rolePillLabel.textContent = role.shortLabel;
+    if (els.chatInput) els.chatInput.placeholder = role.placeholder;
+    els.roleMenu.querySelectorAll("[data-chat-role]").forEach((btn) => {
+      btn.classList.toggle("is-selected", btn.dataset.chatRole === role.id);
     });
   }
 
@@ -415,6 +434,8 @@
     els.attachBtn.setAttribute("aria-expanded", "false");
     els.yearMenu.classList.add("is-hidden");
     els.yearPillBtn.setAttribute("aria-expanded", "false");
+    if (els.roleMenu) els.roleMenu.classList.add("is-hidden");
+    if (els.rolePillBtn) els.rolePillBtn.setAttribute("aria-expanded", "false");
   }
 
   function openVault() {
@@ -1066,8 +1087,14 @@
               .join("")}</div>`
           : "";
 
+        const roleTagHtml =
+          msg.chatRole === "skat" || msg.chatRole === "skatteetaten"
+            ? `<div class="msg-role-tag" data-role="${escapeHtml(msg.chatRole)}"><span class="role-dot" data-role="${escapeHtml(msg.chatRole)}" aria-hidden="true"></span><span>${msg.chatRole === "skat" ? "skat.dk" : "skatteetaten.no"}</span></div>`
+            : "";
+
         return `
           <div class="msg-row is-assistant">
+            ${roleTagHtml}
             ${msg.text ? `<div class="msg-assistant-text">${msg.text}</div>` : ""}
             ${sourcesHtml}
             ${extra}
@@ -1145,6 +1172,7 @@
             payslipsSummary: Gemini.buildPayslipsSummaryText(state.payslips, Data, state.activeTaxYear),
             taxRule: state.taxProfile?.savedRuleText || "",
             daysSummary: Gemini.buildDaysSummaryText(state.countryDays, state.activeTaxYear),
+            chatRole: state.activeChatRole || "general",
           },
         });
 
@@ -1220,17 +1248,25 @@
               : `Gemini saved ${result.receipts.length} receipts`
           );
         } else {
+          const activeRole = state.activeChatRole || "general";
           const replyText = result.reply || "";
           const geminiSources = [];
-          if (/skat\.dk|04\.012|rubrik|tastselv|rejsefradrag|kørselsfradrag|velgørenhed/i.test(replyText)) {
+          if (
+            activeRole === "skat" ||
+            (activeRole === "general" && /skat\.dk|04\.012|rubrik|tastselv|rejsefradrag|kørselsfradrag|velgørenhed/i.test(replyText))
+          ) {
             geminiSources.push({ label: "skat.dk", url: "https://skat.dk/en-us/individuals/cross-border-tax-matters" });
           }
-          if (/skatteetaten|skattemeldingen|minstefradrag|fagforeningsfradrag|gavefradrag|pendler/i.test(replyText)) {
+          if (
+            activeRole === "skatteetaten" ||
+            (activeRole === "general" && /skatteetaten|skattemeldingen|minstefradrag|fagforeningsfradrag|gavefradrag|pendler/i.test(replyText))
+          ) {
             geminiSources.push({ label: "skatteetaten.no", url: "https://www.skatteetaten.no/en/person/taxes/" });
           }
           state.messages.push({
             id: Data.createId("msg"),
             role: "assistant",
+            chatRole: activeRole,
             text: escapeHtml(replyText),
             sources: geminiSources.length ? geminiSources : undefined,
             createdAt: Date.now(),
@@ -1313,10 +1349,12 @@
         createdAt: Date.now(),
       });
     } else if (result.type === "tax_qa") {
-      const qa = Parser.answerTaxQuestion(text, state.countryDays, state.activeTaxYear);
+      const activeRole = state.activeChatRole || "general";
+      const qa = Parser.answerTaxQuestion(text, state.countryDays, state.activeTaxYear, activeRole);
       state.messages.push({
         id: Data.createId("msg"),
         role: "assistant",
+        chatRole: activeRole,
         text: qa.html,
         sources: qa.sources,
         createdAt: Date.now(),
@@ -2340,6 +2378,27 @@
       if (activeView === "overview") renderOverview();
       showToast(`Byttet til skatteår ${state.activeTaxYear}`);
     });
+    if (els.rolePillBtn && els.roleMenu) {
+      els.rolePillBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const willOpen = els.roleMenu.classList.contains("is-hidden");
+        closeAllMenus();
+        els.roleMenu.classList.toggle("is-hidden", !willOpen);
+        els.rolePillBtn.setAttribute("aria-expanded", String(willOpen));
+      });
+      els.roleMenu.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-chat-role]");
+        if (!btn) return;
+        const nextRole = btn.dataset.chatRole || "general";
+        state.activeChatRole = nextRole;
+        persist();
+        closeAllMenus();
+        updateRoleUi();
+        const roleObj = Data.getChatRole ? Data.getChatRole(nextRole) : { label: nextRole };
+        showToast(`Rolle: ${roleObj.label}`);
+        els.chatInput.focus();
+      });
+    }
 
     els.menuUploadFile.addEventListener("click", () => {
       closeAllMenus();

@@ -3998,6 +3998,62 @@ button.dp-cell.is-selected:hover {
   flex-wrap: wrap;
 }
 
+/* ==========================================================================
+   Chat Role Selector (Generell / skat.dk / skatteetaten.no)
+   ========================================================================== */
+
+.role-pill-btn {
+  gap: 6px;
+}
+
+.role-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
+  background: var(--text-muted);
+}
+
+.role-dot[data-role="skat"] {
+  background: #c88a2e;
+}
+
+.role-dot[data-role="skatteetaten"] {
+  background: var(--accent);
+}
+
+.role-pill-btn[data-role="skat"] {
+  background: var(--cur-dkk-bg);
+  color: var(--cur-dkk-fg);
+}
+
+.role-pill-btn[data-role="skatteetaten"] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.msg-role-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.msg-role-tag[data-role="skat"] {
+  background: var(--cur-dkk-bg);
+  color: var(--cur-dkk-fg);
+}
+
+.msg-role-tag[data-role="skatteetaten"] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+
 
 
 

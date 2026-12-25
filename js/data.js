@@ -334,11 +334,33 @@
     return map;
   }
 
+  const CHAT_ROLES = [
+    {
+      id: "general",
+      label: "Generell",
+      shortLabel: "Generell",
+      placeholder: "Send en kvittering eller spør om noe...",
+    },
+    {
+      id: "skat",
+      label: "skat.dk",
+      shortLabel: "skat.dk",
+      placeholder: "Spør skat.dk om dansk skatt, 04.012 og fradrag...",
+    },
+    {
+      id: "skatteetaten",
+      label: "skatteetaten.no",
+      shortLabel: "skatteetaten",
+      placeholder: "Spør skatteetaten.no om norsk skatt og fradrag...",
+    },
+  ];
+
   function defaultState() {
     return {
       profileName: "Alex",
       defaultCurrency: "NOK",
       activeTaxYear: "2026",
+      activeChatRole: "general",
       geminiApiKey: "",
       geminiModel: "gemini-4-hydrogen",
       taxProfile: null,
@@ -359,6 +381,9 @@
       return {
         ...defaultState(),
         ...parsed,
+        activeChatRole: ["general", "skat", "skatteetaten"].includes(parsed.activeChatRole)
+          ? parsed.activeChatRole
+          : "general",
         countryDays: parsed.countryDays && typeof parsed.countryDays === "object" ? parsed.countryDays : createSampleCountryDays(),
         receipts: Array.isArray(parsed.receipts) ? parsed.receipts : createSampleReceipts(),
         payslips: Array.isArray(parsed.payslips) ? parsed.payslips : [],
@@ -481,11 +506,17 @@
       });
   }
 
+  function getChatRole(id) {
+    return CHAT_ROLES.find((r) => r.id === id) || CHAT_ROLES[0];
+  }
+
   global.MindkeepData = {
     STORAGE_KEY,
     CURRENCIES,
     CATEGORIES,
     COUNTRY_META,
+    CHAT_ROLES,
+    getChatRole,
     getCategory,
     iconSvg,
     formatMoney,

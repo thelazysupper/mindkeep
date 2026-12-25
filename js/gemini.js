@@ -93,9 +93,36 @@
     "- Always keep currencies strictly separated (NOK / DKK / EUR / SEK / USD / GBP). Never sum different currencies together.",
   ].join("\n");
 
+  function buildRoleInstruction(chatRole) {
+    if (chatRole === "skat") {
+      return [
+        "ASSIGNED ROLE — skat.dk (Skattestyrelsen, Danmark):",
+        "- The user has explicitly chosen to talk to you as a Danish **skat.dk / Skattestyrelsen** advisor.",
+        "- Answer strictly from the **Danish tax perspective** (TastSelv, Blankett 04.012, Rubrik 50, AM-bidrag 8%, personfradrag, bund-/kommuneskat, kørselsfradrag, rejsefradrag, velgørenhed, double-tax credit for tax paid in Norway).",
+        "- Focus on what applies in Denmark and what the user should report in TastSelv. Express Danish tax calculations in **DKK** (if converting from NOK payslips, label the rough rate clearly as an estimate).",
+        "- Respond in clear Danish or Norwegian Bokmål (matching the user's message language).",
+      ].join("\n");
+    }
+    if (chatRole === "skatteetaten") {
+      return [
+        "ASSIGNED ROLE — skatteetaten.no (Skatteetaten, Norge):",
+        "- The user has explicitly chosen to talk to you as a Norwegian **skatteetaten.no / Skatteetaten** advisor.",
+        "- Answer strictly from the **Norwegian tax perspective** (Skattemeldingen, minstefradrag, fagforeningsfradrag, gavefradrag, reisefradrag, pendlerfradrag, forskuddstrekk, trygdeavgift, kreditfradrag).",
+        "- Focus on what applies in Norway and what the user should check or enter in Skattemeldingen. Express Norwegian tax calculations in **NOK**.",
+        "- Respond in clear Norwegian Bokmål.",
+      ].join("\n");
+    }
+    return [
+      "ASSIGNED ROLE — Generell (Mindkeep DK + NO):",
+      "- You are Mindkeep's general cross-border tax advisor covering both Norway (skatteetaten.no) and Denmark (skat.dk) together.",
+      "- Compare both countries side-by-side when relevant while keeping stored currencies strictly separated.",
+    ].join("\n");
+  }
+
   function buildSystemInstruction(context) {
-    const { categories, activeTaxYear, defaultCurrency, today, summaryText, payslipsSummary, taxRule, daysSummary } = context;
+    const { categories, activeTaxYear, defaultCurrency, today, summaryText, payslipsSummary, taxRule, daysSummary, chatRole } = context;
     const catList = categories.map((c) => `- ${c.id}: ${c.name}`).join("\n");
+    const roleBlock = buildRoleInstruction(chatRole || "general");
     const ruleBlock = taxRule
       ? ["", "User's personal tax setup:", taxRule, ""].join("\n")
       : "";
@@ -107,6 +134,8 @@
       : ["", `Uploaded payslips in ${activeTaxYear}: None uploaded yet.`, ""].join("\n");
     return [
       "You are Mindkeep, a clear, practical tax calculator & document assistant for Norway and Denmark.",
+      "",
+      roleBlock,
       "",
       `Today's date: ${today}`,
       `Active tax year: ${activeTaxYear}`,
